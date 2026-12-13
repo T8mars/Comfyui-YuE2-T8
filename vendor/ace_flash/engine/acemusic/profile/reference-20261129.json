@@ -1,0 +1,2191 @@
+{
+  "schema": 2,
+  "id": "reference",
+  "version": "2026-11-29",
+  "status": "complete",
+  "suite": {
+    "version": 2,
+    "name": "Reference songs (10)",
+    "duration_policy": "model",
+    "sha256": "aac33c434835a408abecdbd04eafcfa67df2dae1de81d91ac8d99132a13e0643",
+    "samples": [
+      {
+        "id": "01",
+        "example_id": "001",
+        "index": 0,
+        "language": "en",
+        "kind": "vocal",
+        "seed": 20261128
+      },
+      {
+        "id": "02",
+        "example_id": "002",
+        "index": 1,
+        "language": "en",
+        "kind": "vocal",
+        "seed": 20261129
+      },
+      {
+        "id": "03",
+        "example_id": "051",
+        "index": 50,
+        "language": "zh",
+        "kind": "vocal",
+        "seed": 20261178
+      },
+      {
+        "id": "04",
+        "example_id": "065",
+        "index": 64,
+        "language": "ja",
+        "kind": "vocal",
+        "seed": 20261192
+      },
+      {
+        "id": "05",
+        "example_id": "075",
+        "index": 74,
+        "language": "ko",
+        "kind": "vocal",
+        "seed": 20261202
+      },
+      {
+        "id": "06",
+        "example_id": "085",
+        "index": 84,
+        "language": "es",
+        "kind": "vocal",
+        "seed": 20261212
+      },
+      {
+        "id": "07",
+        "example_id": "102",
+        "index": 101,
+        "language": "fr",
+        "kind": "vocal",
+        "seed": 20261229
+      },
+      {
+        "id": "08",
+        "example_id": "094",
+        "index": 93,
+        "language": "pt",
+        "kind": "vocal",
+        "seed": 20261221
+      },
+      {
+        "id": "09",
+        "example_id": "161",
+        "index": 160,
+        "language": null,
+        "kind": "instrumental",
+        "seed": 20261288
+      },
+      {
+        "id": "10",
+        "example_id": "162",
+        "index": 161,
+        "language": null,
+        "kind": "instrumental",
+        "seed": 20261289
+      }
+    ]
+  },
+  "rows": [
+    {
+      "index": 0,
+      "model": "ACE Music V1 Flash",
+      "backend": "MLX",
+      "precision": "4-bit",
+      "mode": "stream",
+      "concurrency": 1,
+      "status": "ok",
+      "samples": [
+        {
+          "id": "01",
+          "status": "ok",
+          "audio_seconds": 183.64,
+          "generation_seconds": 43.453521999996156,
+          "first_pcm_seconds": 10.749476249999134,
+          "stages": {
+            "plan": {
+              "tokens": 183,
+              "seconds": 0.5547692909894977,
+              "tok_s": 329.8668527120481
+            },
+            "abc": {
+              "tokens": 2475,
+              "seconds": 5.010757042007754,
+              "tok_s": 493.93733905890906
+            },
+            "music": {
+              "tokens": 4592,
+              "seconds": 33.81656129199837,
+              "tok_s": 135.791453198009
+            }
+          },
+          "dit_seconds": 22.201098457022454,
+          "decoder_seconds": 9.405059500000789,
+          "dit_windows": 9
+        },
+        {
+          "id": "02",
+          "status": "ok",
+          "audio_seconds": 204.88,
+          "generation_seconds": 48.00292074999015,
+          "first_pcm_seconds": 9.694115166988922,
+          "stages": {
+            "plan": {
+              "tokens": 156,
+              "seconds": 0.5112074579956243,
+              "tok_s": 305.15986721253057
+            },
+            "abc": {
+              "tokens": 1926,
+              "seconds": 3.8852453750005225,
+              "tok_s": 495.72158618160404
+            },
+            "music": {
+              "tokens": 5123,
+              "seconds": 39.52171787500265,
+              "tok_s": 129.62493220063897
+            }
+          },
+          "dit_seconds": 25.12387687599403,
+          "decoder_seconds": 11.422554251010297,
+          "dit_windows": 10
+        },
+        {
+          "id": "03",
+          "status": "ok",
+          "audio_seconds": 179.92,
+          "generation_seconds": 42.247378166997805,
+          "first_pcm_seconds": 9.072918082994875,
+          "stages": {
+            "plan": {
+              "tokens": 151,
+              "seconds": 0.4478897090011742,
+              "tok_s": 337.13656948435073
+            },
+            "abc": {
+              "tokens": 1759,
+              "seconds": 3.7034389170003124,
+              "tok_s": 474.96395631786027
+            },
+            "music": {
+              "tokens": 4499,
+              "seconds": 33.45270654199703,
+              "tok_s": 134.48837074966977
+            }
+          },
+          "dit_seconds": 21.119527083996218,
+          "decoder_seconds": 10.05686404100561,
+          "dit_windows": 9
+        },
+        {
+          "id": "04",
+          "status": "ok",
+          "audio_seconds": 355.6,
+          "generation_seconds": 92.78817454101227,
+          "first_pcm_seconds": 12.943972791006672,
+          "stages": {
+            "plan": {
+              "tokens": 215,
+              "seconds": 0.8484512499999255,
+              "tok_s": 253.40289144487545
+            },
+            "abc": {
+              "tokens": 3176,
+              "seconds": 6.154504500009352,
+              "tok_s": 516.0447928822172
+            },
+            "music": {
+              "tokens": 8891,
+              "seconds": 82.18313512498571,
+              "tok_s": 108.18521326155779
+            }
+          },
+          "dit_seconds": 50.56058766802016,
+          "decoder_seconds": 21.617844413020066,
+          "dit_windows": 17
+        },
+        {
+          "id": "05",
+          "status": "ok",
+          "audio_seconds": 239.8,
+          "generation_seconds": 63.47086341700924,
+          "first_pcm_seconds": 11.97966120800993,
+          "stages": {
+            "plan": {
+              "tokens": 187,
+              "seconds": 0.7519085410021944,
+              "tok_s": 248.70045996651905
+            },
+            "abc": {
+              "tokens": 2447,
+              "seconds": 5.42353687499417,
+              "tok_s": 451.1815917177903
+            },
+            "music": {
+              "tokens": 5996,
+              "seconds": 51.93915650001145,
+              "tok_s": 115.44276811654957
+            }
+          },
+          "dit_seconds": 32.77806204195076,
+          "decoder_seconds": 14.854635458992561,
+          "dit_windows": 12
+        },
+        {
+          "id": "06",
+          "status": "ok",
+          "audio_seconds": 282.12,
+          "generation_seconds": 72.11831370899745,
+          "first_pcm_seconds": 11.439893458998995,
+          "stages": {
+            "plan": {
+              "tokens": 162,
+              "seconds": 0.5750001669948688,
+              "tok_s": 281.7390486104775
+            },
+            "abc": {
+              "tokens": 2254,
+              "seconds": 5.258235749992309,
+              "tok_s": 428.6608868769904
+            },
+            "music": {
+              "tokens": 7054,
+              "seconds": 61.483560124994256,
+              "tok_s": 114.72985600800322
+            }
+          },
+          "dit_seconds": 37.35904525301885,
+          "decoder_seconds": 16.309118790988578,
+          "dit_windows": 14
+        },
+        {
+          "id": "07",
+          "status": "ok",
+          "audio_seconds": 193.56,
+          "generation_seconds": 55.93714741700387,
+          "first_pcm_seconds": 11.646173417000682,
+          "stages": {
+            "plan": {
+              "tokens": 199,
+              "seconds": 0.7204341659962665,
+              "tok_s": 276.22232452677883
+            },
+            "abc": {
+              "tokens": 2237,
+              "seconds": 4.390888542009634,
+              "tok_s": 509.4640819500656
+            },
+            "music": {
+              "tokens": 4840,
+              "seconds": 46.49819979201129,
+              "tok_s": 104.09005126326514
+            }
+          },
+          "dit_seconds": 32.201395416021114,
+          "decoder_seconds": 11.861300624979776,
+          "dit_windows": 9
+        },
+        {
+          "id": "08",
+          "status": "ok",
+          "audio_seconds": 167.96,
+          "generation_seconds": 46.77166345801379,
+          "first_pcm_seconds": 11.197862458007876,
+          "stages": {
+            "plan": {
+              "tokens": 189,
+              "seconds": 0.7264775410003494,
+              "tok_s": 260.15945343575197
+            },
+            "abc": {
+              "tokens": 1831,
+              "seconds": 4.244172249993426,
+              "tok_s": 431.41510102537336
+            },
+            "music": {
+              "tokens": 4200,
+              "seconds": 38.1231653750001,
+              "tok_s": 110.16923591434566
+            }
+          },
+          "dit_seconds": 24.462733582011424,
+          "decoder_seconds": 10.38484270698973,
+          "dit_windows": 8
+        },
+        {
+          "id": "09",
+          "status": "ok",
+          "audio_seconds": 211.0,
+          "generation_seconds": 47.29109287500614,
+          "first_pcm_seconds": 8.822247083997354,
+          "stages": {
+            "plan": {
+              "tokens": 172,
+              "seconds": 0.47555766699952073,
+              "tok_s": 361.6806371458907
+            },
+            "abc": {
+              "tokens": 1842,
+              "seconds": 3.5016702080029063,
+              "tok_s": 526.0346893291646
+            },
+            "music": {
+              "tokens": 5276,
+              "seconds": 40.533367374999216,
+              "tok_s": 130.16436436648516
+            }
+          },
+          "dit_seconds": 20.37955766702362,
+          "decoder_seconds": 13.458009706024313,
+          "dit_windows": 10
+        },
+        {
+          "id": "10",
+          "status": "ok",
+          "audio_seconds": 179.04,
+          "generation_seconds": 42.412297374990885,
+          "first_pcm_seconds": 9.558944165997673,
+          "stages": {
+            "plan": {
+              "tokens": 157,
+              "seconds": 0.4791541669983417,
+              "tok_s": 327.6607213572315
+            },
+            "abc": {
+              "tokens": 2069,
+              "seconds": 4.119144250013051,
+              "tok_s": 502.2887945702423
+            },
+            "music": {
+              "tokens": 4477,
+              "seconds": 33.48226274999615,
+              "tok_s": 133.7125878686474
+            }
+          },
+          "dit_seconds": 18.493576833992847,
+          "decoder_seconds": 11.316987955011427,
+          "dit_windows": 9
+        }
+      ],
+      "token_hz": 25,
+      "swaps": false,
+      "memory": {
+        "process_lifetime_peak_sum_mib": 17494.0
+      },
+      "summary": {
+        "succeeded": 10
+      },
+      "configuration": {
+        "service_ready_seconds": 11.093102216720581,
+        "peak_footprint_mib": {
+          "acemusic": 6.484375,
+          "acemusic.engine": 98.0,
+          "acemusic.backend.mlx.worker": 10240.0,
+          "acemusic.backend.mlx.lm": 7254.0
+        }
+      }
+    },
+    {
+      "index": 1,
+      "model": "ACE Music V1 Flash",
+      "backend": "MLX",
+      "precision": "8-bit",
+      "mode": "stream",
+      "concurrency": 1,
+      "status": "ok",
+      "samples": [
+        {
+          "id": "01",
+          "status": "ok",
+          "audio_seconds": 209.6,
+          "generation_seconds": 63.534415665999404,
+          "first_pcm_seconds": 14.978453791001812,
+          "stages": {
+            "plan": {
+              "tokens": 177,
+              "seconds": 0.7103283750038827,
+              "tok_s": 249.1805286520231
+            },
+            "abc": {
+              "tokens": 2772,
+              "seconds": 7.4830073329940205,
+              "tok_s": 370.439300223283
+            },
+            "music": {
+              "tokens": 5241,
+              "seconds": 51.66155995900044,
+              "tok_s": 101.44873682016868
+            }
+          },
+          "dit_seconds": 31.695776540014776,
+          "decoder_seconds": 11.879438000018126,
+          "dit_windows": 10
+        },
+        {
+          "id": "02",
+          "status": "ok",
+          "audio_seconds": 234.36,
+          "generation_seconds": 69.34533058400848,
+          "first_pcm_seconds": 14.259993500003475,
+          "stages": {
+            "plan": {
+              "tokens": 183,
+              "seconds": 0.7064126250043046,
+              "tok_s": 259.05539273011277
+            },
+            "abc": {
+              "tokens": 2564,
+              "seconds": 6.63764462499239,
+              "tok_s": 386.28160211318027
+            },
+            "music": {
+              "tokens": 5860,
+              "seconds": 58.083348707994446,
+              "tok_s": 100.88949983686881
+            }
+          },
+          "dit_seconds": 35.397693582010106,
+          "decoder_seconds": 14.864238125970587,
+          "dit_windows": 11
+        },
+        {
+          "id": "03",
+          "status": "ok",
+          "audio_seconds": 174.56,
+          "generation_seconds": 50.863876125004026,
+          "first_pcm_seconds": 11.296072375000222,
+          "stages": {
+            "plan": {
+              "tokens": 149,
+              "seconds": 0.5829321249912027,
+              "tok_s": 255.60437246831887
+            },
+            "abc": {
+              "tokens": 1541,
+              "seconds": 4.424715250002919,
+              "tok_s": 348.27099890755306
+            },
+            "music": {
+              "tokens": 4365,
+              "seconds": 39.59799429199484,
+              "tok_s": 110.23285593236302
+            }
+          },
+          "dit_seconds": 25.0640207099932,
+          "decoder_seconds": 11.434039125000709,
+          "dit_windows": 9
+        },
+        {
+          "id": "04",
+          "status": "ok",
+          "audio_seconds": 269.96,
+          "generation_seconds": 81.57054575000075,
+          "first_pcm_seconds": 14.80719979100104,
+          "stages": {
+            "plan": {
+              "tokens": 262,
+              "seconds": 1.1903001250029774,
+              "tok_s": 220.1125535455561
+            },
+            "abc": {
+              "tokens": 2683,
+              "seconds": 6.783947542004171,
+              "tok_s": 395.4924449795149
+            },
+            "music": {
+              "tokens": 6750,
+              "seconds": 69.83387608300836,
+              "tok_s": 96.65795998458658
+            }
+          },
+          "dit_seconds": 43.432215958004235,
+          "decoder_seconds": 17.543976415981888,
+          "dit_windows": 13
+        },
+        {
+          "id": "05",
+          "status": "ok",
+          "audio_seconds": 263.0,
+          "generation_seconds": 77.81069458399725,
+          "first_pcm_seconds": 14.689988917001756,
+          "stages": {
+            "plan": {
+              "tokens": 204,
+              "seconds": 0.8223085000063293,
+              "tok_s": 248.08207625049457
+            },
+            "abc": {
+              "tokens": 2496,
+              "seconds": 7.308538041994325,
+              "tok_s": 341.518370111528
+            },
+            "music": {
+              "tokens": 6576,
+              "seconds": 64.55973870800517,
+              "tok_s": 101.85914831133913
+            }
+          },
+          "dit_seconds": 39.50318904402957,
+          "decoder_seconds": 17.016818372008856,
+          "dit_windows": 13
+        },
+        {
+          "id": "06",
+          "status": "ok",
+          "audio_seconds": 283.0,
+          "generation_seconds": 81.09326391598734,
+          "first_pcm_seconds": 13.37171679099265,
+          "stages": {
+            "plan": {
+              "tokens": 211,
+              "seconds": 1.017970917004277,
+              "tok_s": 207.27507679781138
+            },
+            "abc": {
+              "tokens": 2102,
+              "seconds": 5.808262207996449,
+              "tok_s": 361.89826229024214
+            },
+            "music": {
+              "tokens": 7076,
+              "seconds": 69.35849058401072,
+              "tok_s": 102.02067461991794
+            }
+          },
+          "dit_seconds": 42.04687099898001,
+          "decoder_seconds": 18.601276832981966,
+          "dit_windows": 14
+        },
+        {
+          "id": "07",
+          "status": "ok",
+          "audio_seconds": 224.2,
+          "generation_seconds": 73.37134324999352,
+          "first_pcm_seconds": 14.367415250002523,
+          "stages": {
+            "plan": {
+              "tokens": 214,
+              "seconds": 0.9383368749986403,
+              "tok_s": 228.06308235548144
+            },
+            "abc": {
+              "tokens": 2417,
+              "seconds": 6.003763749991776,
+              "tok_s": 402.5807977542938
+            },
+            "music": {
+              "tokens": 5606,
+              "seconds": 60.92009166600474,
+              "tok_s": 92.0221858945153
+            }
+          },
+          "dit_seconds": 38.40152983300504,
+          "decoder_seconds": 14.293782583001303,
+          "dit_windows": 10
+        },
+        {
+          "id": "08",
+          "status": "ok",
+          "audio_seconds": 160.6,
+          "generation_seconds": 49.995537915994646,
+          "first_pcm_seconds": 12.343993624992436,
+          "stages": {
+            "plan": {
+              "tokens": 194,
+              "seconds": 0.7985875419981312,
+              "tok_s": 242.9289086010485
+            },
+            "abc": {
+              "tokens": 1710,
+              "seconds": 4.740527665999252,
+              "tok_s": 360.7193376941405
+            },
+            "music": {
+              "tokens": 4016,
+              "seconds": 39.476768417007406,
+              "tok_s": 101.73071811698306
+            }
+          },
+          "dit_seconds": 25.76966129001812,
+          "decoder_seconds": 10.268098291984643,
+          "dit_windows": 8
+        },
+        {
+          "id": "09",
+          "status": "ok",
+          "audio_seconds": 196.08,
+          "generation_seconds": 49.85277962499822,
+          "first_pcm_seconds": 9.901147541997489,
+          "stages": {
+            "plan": {
+              "tokens": 186,
+              "seconds": 0.6875997919996735,
+              "tok_s": 270.5061900310876
+            },
+            "abc": {
+              "tokens": 1595,
+              "seconds": 3.8446165839995956,
+              "tok_s": 414.8658169550693
+            },
+            "music": {
+              "tokens": 4903,
+              "seconds": 40.19834954199905,
+              "tok_s": 121.97018175777013
+            }
+          },
+          "dit_seconds": 21.690271874016616,
+          "decoder_seconds": 12.755758418003097,
+          "dit_windows": 10
+        },
+        {
+          "id": "10",
+          "status": "ok",
+          "audio_seconds": 182.04,
+          "generation_seconds": 47.080895082995994,
+          "first_pcm_seconds": 11.255023958001402,
+          "stages": {
+            "plan": {
+              "tokens": 189,
+              "seconds": 0.8581622079946101,
+              "tok_s": 220.23808347569073
+            },
+            "abc": {
+              "tokens": 2056,
+              "seconds": 4.8523513749969425,
+              "tok_s": 423.7121018469722
+            },
+            "music": {
+              "tokens": 4552,
+              "seconds": 38.38661812499049,
+              "tok_s": 118.58299121788363
+            }
+          },
+          "dit_seconds": 20.20518246103893,
+          "decoder_seconds": 11.853946874005487,
+          "dit_windows": 9
+        }
+      ],
+      "token_hz": 25,
+      "swaps": false,
+      "memory": {
+        "process_lifetime_peak_sum_mib": 19119.0
+      },
+      "summary": {
+        "succeeded": 10
+      },
+      "configuration": {
+        "service_ready_seconds": 13.121526956558228,
+        "peak_footprint_mib": {
+          "acemusic": 6.234375,
+          "acemusic.engine": 87.0,
+          "acemusic.backend.mlx.worker": 10240.0,
+          "acemusic.backend.mlx.lm": 8879.0
+        }
+      }
+    },
+    {
+      "index": 2,
+      "model": "ACE Music V1 Flash",
+      "backend": "MLX",
+      "precision": "16-bit",
+      "mode": "stream",
+      "concurrency": 1,
+      "status": "ok",
+      "samples": [
+        {
+          "id": "01",
+          "status": "ok",
+          "audio_seconds": 201.92,
+          "generation_seconds": 71.1946770830109,
+          "first_pcm_seconds": 18.203615332997288,
+          "stages": {
+            "plan": {
+              "tokens": 158,
+              "seconds": 0.8354152910033008,
+              "tok_s": 189.12749347722405
+            },
+            "abc": {
+              "tokens": 2541,
+              "seconds": 9.430714457994327,
+              "tok_s": 269.43875899519134
+            },
+            "music": {
+              "tokens": 5049,
+              "seconds": 55.94363087500096,
+              "tok_s": 90.25156074122822
+            }
+          },
+          "dit_seconds": 33.92165658500744,
+          "decoder_seconds": 12.984454332996393,
+          "dit_windows": 10
+        },
+        {
+          "id": "02",
+          "status": "ok",
+          "audio_seconds": 207.72,
+          "generation_seconds": 68.98956354199618,
+          "first_pcm_seconds": 15.748728958002175,
+          "stages": {
+            "plan": {
+              "tokens": 188,
+              "seconds": 0.9687438339897199,
+              "tok_s": 194.06575134081837
+            },
+            "abc": {
+              "tokens": 1744,
+              "seconds": 6.78558595800132,
+              "tok_s": 257.01538685005346
+            },
+            "music": {
+              "tokens": 5194,
+              "seconds": 57.7016650000005,
+              "tok_s": 90.01473354365
+            }
+          },
+          "dit_seconds": 34.22345779398165,
+          "decoder_seconds": 13.302572209984646,
+          "dit_windows": 10
+        },
+        {
+          "id": "03",
+          "status": "ok",
+          "audio_seconds": 213.32,
+          "generation_seconds": 68.38952191699354,
+          "first_pcm_seconds": 16.46624624999822,
+          "stages": {
+            "plan": {
+              "tokens": 154,
+              "seconds": 0.8252563340065535,
+              "tok_s": 186.6086858762323
+            },
+            "abc": {
+              "tokens": 2377,
+              "seconds": 8.210500083994702,
+              "tok_s": 289.50733520283995
+            },
+            "music": {
+              "tokens": 5334,
+              "seconds": 55.713514374991064,
+              "tok_s": 95.73978701286792
+            }
+          },
+          "dit_seconds": 30.358335749988328,
+          "decoder_seconds": 13.67384583200328,
+          "dit_windows": 10
+        },
+        {
+          "id": "04",
+          "status": "ok",
+          "audio_seconds": 294.96,
+          "generation_seconds": 99.91770695800369,
+          "first_pcm_seconds": 19.435241416009376,
+          "stages": {
+            "plan": {
+              "tokens": 250,
+              "seconds": 1.3359337910078466,
+              "tok_s": 187.13502247098384
+            },
+            "abc": {
+              "tokens": 2758,
+              "seconds": 10.150701000005938,
+              "tok_s": 271.7053728602967
+            },
+            "music": {
+              "tokens": 7375,
+              "seconds": 84.43821454199497,
+              "tok_s": 87.34196998365091
+            }
+          },
+          "dit_seconds": 50.01402600397705,
+          "decoder_seconds": 19.22019004203321,
+          "dit_windows": 14
+        },
+        {
+          "id": "05",
+          "status": "ok",
+          "audio_seconds": 253.28,
+          "generation_seconds": 82.69354725000449,
+          "first_pcm_seconds": 17.91104937500495,
+          "stages": {
+            "plan": {
+              "tokens": 205,
+              "seconds": 1.2757361669937382,
+              "tok_s": 160.6915327038825
+            },
+            "abc": {
+              "tokens": 2467,
+              "seconds": 8.862384959007613,
+              "tok_s": 278.36750619736654
+            },
+            "music": {
+              "tokens": 6333,
+              "seconds": 68.95594433399674,
+              "tok_s": 91.84124822256544
+            }
+          },
+          "dit_seconds": 39.01279791601701,
+          "decoder_seconds": 16.339077292010188,
+          "dit_windows": 12
+        },
+        {
+          "id": "06",
+          "status": "ok",
+          "audio_seconds": 264.28,
+          "generation_seconds": 84.17538391699782,
+          "first_pcm_seconds": 17.21800454199547,
+          "stages": {
+            "plan": {
+              "tokens": 153,
+              "seconds": 1.0215509999979986,
+              "tok_s": 149.7722580667042
+            },
+            "abc": {
+              "tokens": 2273,
+              "seconds": 8.811299542008783,
+              "tok_s": 257.9642184632627
+            },
+            "music": {
+              "tokens": 6608,
+              "seconds": 70.96176220801135,
+              "tok_s": 93.12057359328061
+            }
+          },
+          "dit_seconds": 40.12916079197021,
+          "decoder_seconds": 17.078037790983217,
+          "dit_windows": 13
+        },
+        {
+          "id": "07",
+          "status": "ok",
+          "audio_seconds": 204.56,
+          "generation_seconds": 73.33386020798935,
+          "first_pcm_seconds": 16.34396079200087,
+          "stages": {
+            "plan": {
+              "tokens": 214,
+              "seconds": 1.148776625006576,
+              "tok_s": 186.28512744918967
+            },
+            "abc": {
+              "tokens": 2116,
+              "seconds": 6.8579082079959335,
+              "tok_s": 308.54889505999273
+            },
+            "music": {
+              "tokens": 5115,
+              "seconds": 60.62200029200176,
+              "tok_s": 84.37530888723997
+            }
+          },
+          "dit_seconds": 40.56033308301994,
+          "decoder_seconds": 13.053455041983398,
+          "dit_windows": 10
+        },
+        {
+          "id": "08",
+          "status": "ok",
+          "audio_seconds": 185.76,
+          "generation_seconds": 65.75286079199577,
+          "first_pcm_seconds": 16.7249594169989,
+          "stages": {
+            "plan": {
+              "tokens": 175,
+              "seconds": 0.9297894580085995,
+              "tok_s": 188.21465278258881
+            },
+            "abc": {
+              "tokens": 2123,
+              "seconds": 7.59086420800304,
+              "tok_s": 279.678300365553
+            },
+            "music": {
+              "tokens": 4645,
+              "seconds": 53.591310999996495,
+              "tok_s": 86.67449840889886
+            }
+          },
+          "dit_seconds": 31.737012414974743,
+          "decoder_seconds": 12.233034542019595,
+          "dit_windows": 9
+        },
+        {
+          "id": "09",
+          "status": "ok",
+          "audio_seconds": 159.0,
+          "generation_seconds": 50.00043425000331,
+          "first_pcm_seconds": 15.647381415998098,
+          "stages": {
+            "plan": {
+              "tokens": 175,
+              "seconds": 0.9952860829944257,
+              "tok_s": 175.8288425710662
+            },
+            "abc": {
+              "tokens": 2470,
+              "seconds": 8.110105250001652,
+              "tok_s": 304.5583163053891
+            },
+            "music": {
+              "tokens": 3976,
+              "seconds": 37.06860837498971,
+              "tok_s": 107.26056828943754
+            }
+          },
+          "dit_seconds": 19.020982206988265,
+          "decoder_seconds": 10.37662854300288,
+          "dit_windows": 8
+        },
+        {
+          "id": "10",
+          "status": "ok",
+          "audio_seconds": 182.32,
+          "generation_seconds": 55.556995374994585,
+          "first_pcm_seconds": 15.401590749999741,
+          "stages": {
+            "plan": {
+              "tokens": 160,
+              "seconds": 0.8601712499948917,
+              "tok_s": 186.00947195218416
+            },
+            "abc": {
+              "tokens": 2215,
+              "seconds": 7.682717167001101,
+              "tok_s": 288.30945508626746
+            },
+            "music": {
+              "tokens": 4559,
+              "seconds": 44.19661445800739,
+              "tok_s": 103.15269746128747
+            }
+          },
+          "dit_seconds": 21.872923291986808,
+          "decoder_seconds": 11.939538626989815,
+          "dit_windows": 9
+        }
+      ],
+      "token_hz": 25,
+      "swaps": false,
+      "memory": {
+        "process_lifetime_peak_sum_mib": 21504.0
+      },
+      "summary": {
+        "succeeded": 10
+      },
+      "configuration": {
+        "service_ready_seconds": 16.123921871185303,
+        "peak_footprint_mib": {
+          "acemusic": 6.21875,
+          "acemusic.engine": 87.0,
+          "acemusic.backend.mlx.worker": 10240.0,
+          "acemusic.backend.mlx.lm": 11264.0
+        }
+      }
+    },
+    {
+      "index": 3,
+      "model": "ACE Music V1 Flash",
+      "backend": "MLX",
+      "precision": "4-bit",
+      "mode": "whole",
+      "concurrency": 1,
+      "status": "ok",
+      "samples": [
+        {
+          "id": "01",
+          "status": "ok",
+          "audio_seconds": 183.64,
+          "generation_seconds": 36.58280475001084,
+          "first_pcm_seconds": 36.57409258300322,
+          "stages": {
+            "plan": {
+              "tokens": 183,
+              "seconds": 0.5588047920027748,
+              "tok_s": 327.4846648041832
+            },
+            "abc": {
+              "tokens": 2475,
+              "seconds": 5.415696124997339,
+              "tok_s": 457.00496166616364
+            },
+            "music": {
+              "tokens": 4592,
+              "seconds": 13.923618250002619,
+              "tok_s": 329.7993321526993
+            }
+          },
+          "dit_seconds": 9.509113749998505,
+          "decoder_seconds": 7.113421540998388,
+          "dit_windows": 1
+        },
+        {
+          "id": "02",
+          "status": "ok",
+          "audio_seconds": 204.88,
+          "generation_seconds": 39.066352207999444,
+          "first_pcm_seconds": 39.05378416599706,
+          "stages": {
+            "plan": {
+              "tokens": 156,
+              "seconds": 0.5359529159904923,
+              "tok_s": 291.0703446993978
+            },
+            "abc": {
+              "tokens": 1926,
+              "seconds": 4.187168249991373,
+              "tok_s": 459.9767396507098
+            },
+            "music": {
+              "tokens": 5123,
+              "seconds": 15.817137250007363,
+              "tok_s": 323.88920441324586
+            }
+          },
+          "dit_seconds": 10.551854999997886,
+          "decoder_seconds": 7.913077417004388,
+          "dit_windows": 1
+        },
+        {
+          "id": "03",
+          "status": "ok",
+          "audio_seconds": 179.92,
+          "generation_seconds": 33.81071125000017,
+          "first_pcm_seconds": 33.8029510419874,
+          "stages": {
+            "plan": {
+              "tokens": 151,
+              "seconds": 0.47550154199416284,
+              "tok_s": 317.559432860585
+            },
+            "abc": {
+              "tokens": 1759,
+              "seconds": 3.9551093750051223,
+              "tok_s": 444.7411773530844
+            },
+            "music": {
+              "tokens": 4499,
+              "seconds": 13.748646833992098,
+              "tok_s": 327.23220359960743
+            }
+          },
+          "dit_seconds": 8.812263832995086,
+          "decoder_seconds": 6.760505665995879,
+          "dit_windows": 1
+        },
+        {
+          "id": "04",
+          "status": "ok",
+          "audio_seconds": 355.6,
+          "generation_seconds": 68.95133024999814,
+          "first_pcm_seconds": 68.93569237500196,
+          "stages": {
+            "plan": {
+              "tokens": 215,
+              "seconds": 0.8750228749995586,
+              "tok_s": 245.70786220886907
+            },
+            "abc": {
+              "tokens": 3176,
+              "seconds": 6.354764207993867,
+              "tok_s": 499.7825090040013
+            },
+            "music": {
+              "tokens": 8891,
+              "seconds": 29.273575624989462,
+              "tok_s": 303.721011532673
+            }
+          },
+          "dit_seconds": 18.843445667007472,
+          "decoder_seconds": 13.516412457989645,
+          "dit_windows": 1
+        },
+        {
+          "id": "05",
+          "status": "ok",
+          "audio_seconds": 239.8,
+          "generation_seconds": 46.761852625000756,
+          "first_pcm_seconds": 46.75538558399421,
+          "stages": {
+            "plan": {
+              "tokens": 187,
+              "seconds": 0.7317602080001961,
+              "tok_s": 255.54819455275694
+            },
+            "abc": {
+              "tokens": 2447,
+              "seconds": 5.487820374997682,
+              "tok_s": 445.8965186157416
+            },
+            "music": {
+              "tokens": 5996,
+              "seconds": 19.144290459007607,
+              "tok_s": 313.20042980118984
+            }
+          },
+          "dit_seconds": 12.18565800000215,
+          "decoder_seconds": 9.142798291999497,
+          "dit_windows": 1
+        },
+        {
+          "id": "06",
+          "status": "ok",
+          "audio_seconds": 282.12,
+          "generation_seconds": 53.21792795899091,
+          "first_pcm_seconds": 53.206762916990556,
+          "stages": {
+            "plan": {
+              "tokens": 162,
+              "seconds": 0.5476994159980677,
+              "tok_s": 295.78267799462384
+            },
+            "abc": {
+              "tokens": 2254,
+              "seconds": 5.2782652500027325,
+              "tok_s": 427.03424197918685
+            },
+            "music": {
+              "tokens": 7054,
+              "seconds": 22.331089207989862,
+              "tok_s": 315.8824871594773
+            }
+          },
+          "dit_seconds": 14.101757957992959,
+          "decoder_seconds": 10.882742000001599,
+          "dit_windows": 1
+        },
+        {
+          "id": "07",
+          "status": "ok",
+          "audio_seconds": 193.56,
+          "generation_seconds": 38.316870042006485,
+          "first_pcm_seconds": 38.30817716699676,
+          "stages": {
+            "plan": {
+              "tokens": 199,
+              "seconds": 0.701963750005234,
+              "tok_s": 283.49042240217705
+            },
+            "abc": {
+              "tokens": 2237,
+              "seconds": 4.39121679100208,
+              "tok_s": 509.4259988675063
+            },
+            "music": {
+              "tokens": 4840,
+              "seconds": 15.043356290989323,
+              "tok_s": 321.73671263101477
+            }
+          },
+          "dit_seconds": 10.687423665993265,
+          "decoder_seconds": 7.430057457997464,
+          "dit_windows": 1
+        },
+        {
+          "id": "08",
+          "status": "ok",
+          "audio_seconds": 167.96,
+          "generation_seconds": 33.44191283300461,
+          "first_pcm_seconds": 33.435725999996066,
+          "stages": {
+            "plan": {
+              "tokens": 189,
+              "seconds": 0.7150673330033896,
+              "tok_s": 264.31077365284153
+            },
+            "abc": {
+              "tokens": 1831,
+              "seconds": 4.237519082991639,
+              "tok_s": 432.09244941201194
+            },
+            "music": {
+              "tokens": 4200,
+              "seconds": 13.395180041989079,
+              "tok_s": 313.5456176650488
+            }
+          },
+          "dit_seconds": 8.650502082993626,
+          "decoder_seconds": 6.390479125009733,
+          "dit_windows": 1
+        },
+        {
+          "id": "09",
+          "status": "ok",
+          "audio_seconds": 211.0,
+          "generation_seconds": 37.69736633400316,
+          "first_pcm_seconds": 37.68845458400028,
+          "stages": {
+            "plan": {
+              "tokens": 172,
+              "seconds": 0.45082754199393094,
+              "tok_s": 381.52061260337877
+            },
+            "abc": {
+              "tokens": 1842,
+              "seconds": 3.4830281250033295,
+              "tok_s": 528.8501653997523
+            },
+            "music": {
+              "tokens": 5276,
+              "seconds": 15.979576666999492,
+              "tok_s": 330.1714500920306
+            }
+          },
+          "dit_seconds": 9.746130500003346,
+          "decoder_seconds": 7.977905666994047,
+          "dit_windows": 1
+        },
+        {
+          "id": "10",
+          "status": "ok",
+          "audio_seconds": 179.04,
+          "generation_seconds": 33.03148558300745,
+          "first_pcm_seconds": 33.025398375000805,
+          "stages": {
+            "plan": {
+              "tokens": 157,
+              "seconds": 0.4786817910062382,
+              "tok_s": 327.9840657192535
+            },
+            "abc": {
+              "tokens": 2069,
+              "seconds": 4.108881583000766,
+              "tok_s": 503.54335071612945
+            },
+            "music": {
+              "tokens": 4477,
+              "seconds": 13.377922708998085,
+              "tok_s": 334.6558428677973
+            }
+          },
+          "dit_seconds": 8.151145166993956,
+          "decoder_seconds": 6.859379916990292,
+          "dit_windows": 1
+        }
+      ],
+      "token_hz": 25,
+      "swaps": false,
+      "memory": {
+        "process_lifetime_peak_sum_mib": 17490.0
+      },
+      "summary": {
+        "succeeded": 10
+      },
+      "configuration": {
+        "service_ready_seconds": 13.101276159286499,
+        "peak_footprint_mib": {
+          "acemusic": 6.125,
+          "acemusic.engine": 370.0,
+          "acemusic.backend.mlx.worker": 10240.0,
+          "acemusic.backend.mlx.lm": 7250.0
+        }
+      }
+    },
+    {
+      "index": 4,
+      "model": "ACE Music V1 Flash",
+      "backend": "MLX",
+      "precision": "8-bit",
+      "mode": "whole",
+      "concurrency": 1,
+      "status": "ok",
+      "samples": [
+        {
+          "id": "01",
+          "status": "ok",
+          "audio_seconds": 209.6,
+          "generation_seconds": 47.13285404199269,
+          "first_pcm_seconds": 47.126317375004874,
+          "stages": {
+            "plan": {
+              "tokens": 177,
+              "seconds": 0.6823730420001084,
+              "tok_s": 259.38891061873437
+            },
+            "abc": {
+              "tokens": 2772,
+              "seconds": 7.454311541005154,
+              "tok_s": 371.8653271669161
+            },
+            "music": {
+              "tokens": 5241,
+              "seconds": 19.907772833001218,
+              "tok_s": 263.2640046661557
+            }
+          },
+          "dit_seconds": 10.86507620800694,
+          "decoder_seconds": 8.1554307089973,
+          "dit_windows": 1
+        },
+        {
+          "id": "02",
+          "status": "ok",
+          "audio_seconds": 234.36,
+          "generation_seconds": 51.23514500001329,
+          "first_pcm_seconds": 51.22698550000496,
+          "stages": {
+            "plan": {
+              "tokens": 183,
+              "seconds": 0.6743342499976279,
+              "tok_s": 271.3787709887845
+            },
+            "abc": {
+              "tokens": 2564,
+              "seconds": 6.681800459002261,
+              "tok_s": 383.7289089568025
+            },
+            "music": {
+              "tokens": 5860,
+              "seconds": 22.139557334012352,
+              "tok_s": 264.6846055497891
+            }
+          },
+          "dit_seconds": 12.473022749996744,
+          "decoder_seconds": 9.199881791006192,
+          "dit_windows": 1
+        },
+        {
+          "id": "03",
+          "status": "ok",
+          "audio_seconds": 174.56,
+          "generation_seconds": 36.63835912499053,
+          "first_pcm_seconds": 36.626430832999176,
+          "stages": {
+            "plan": {
+              "tokens": 149,
+              "seconds": 0.542381999999634,
+              "tok_s": 274.7141313688517
+            },
+            "abc": {
+              "tokens": 1541,
+              "seconds": 4.418784375011455,
+              "tok_s": 348.73844687114996
+            },
+            "music": {
+              "tokens": 4365,
+              "seconds": 16.20663537499786,
+              "tok_s": 269.3341275965232
+            }
+          },
+          "dit_seconds": 8.627640333012096,
+          "decoder_seconds": 6.789905333003844,
+          "dit_windows": 1
+        },
+        {
+          "id": "04",
+          "status": "ok",
+          "audio_seconds": 269.96,
+          "generation_seconds": 58.23811145799118,
+          "first_pcm_seconds": 58.231669874992804,
+          "stages": {
+            "plan": {
+              "tokens": 262,
+              "seconds": 1.1447172909975052,
+              "tok_s": 228.87747224617664
+            },
+            "abc": {
+              "tokens": 2683,
+              "seconds": 6.7831631250010105,
+              "tok_s": 395.53818042664284
+            },
+            "music": {
+              "tokens": 6750,
+              "seconds": 25.521886457994697,
+              "tok_s": 264.47888211984315
+            }
+          },
+          "dit_seconds": 14.279471250003553,
+          "decoder_seconds": 10.419777584000258,
+          "dit_windows": 1
+        },
+        {
+          "id": "05",
+          "status": "ok",
+          "audio_seconds": 263.0,
+          "generation_seconds": 56.99078208398714,
+          "first_pcm_seconds": 56.98905633398681,
+          "stages": {
+            "plan": {
+              "tokens": 204,
+              "seconds": 0.8022812909912318,
+              "tok_s": 254.27490618403257
+            },
+            "abc": {
+              "tokens": 2496,
+              "seconds": 7.380840749989147,
+              "tok_s": 338.172856527716
+            },
+            "music": {
+              "tokens": 6576,
+              "seconds": 24.929541250006878,
+              "tok_s": 263.78343404125764
+            }
+          },
+          "dit_seconds": 13.676149582999642,
+          "decoder_seconds": 10.098570750007639,
+          "dit_windows": 1
+        },
+        {
+          "id": "06",
+          "status": "ok",
+          "audio_seconds": 283.0,
+          "generation_seconds": 59.02895462499873,
+          "first_pcm_seconds": 59.014281542011304,
+          "stages": {
+            "plan": {
+              "tokens": 211,
+              "seconds": 0.9831090830120957,
+              "tok_s": 214.62521671911352
+            },
+            "abc": {
+              "tokens": 2102,
+              "seconds": 5.805724542005919,
+              "tok_s": 362.05644701044395
+            },
+            "music": {
+              "tokens": 7076,
+              "seconds": 26.75431899999967,
+              "tok_s": 264.48066198209295
+            }
+          },
+          "dit_seconds": 14.54477950000728,
+          "decoder_seconds": 10.86846554200747,
+          "dit_windows": 1
+        },
+        {
+          "id": "07",
+          "status": "ok",
+          "audio_seconds": 224.2,
+          "generation_seconds": 50.72942608300946,
+          "first_pcm_seconds": 50.72358483300195,
+          "stages": {
+            "plan": {
+              "tokens": 214,
+              "seconds": 0.890842334003537,
+              "tok_s": 240.22208176643562
+            },
+            "abc": {
+              "tokens": 2417,
+              "seconds": 5.9871475840045605,
+              "tok_s": 403.6980826157231
+            },
+            "music": {
+              "tokens": 5606,
+              "seconds": 21.247934415994678,
+              "tok_s": 263.8374107452066
+            }
+          },
+          "dit_seconds": 13.155345124992891,
+          "decoder_seconds": 9.36578483399353,
+          "dit_windows": 1
+        },
+        {
+          "id": "08",
+          "status": "ok",
+          "audio_seconds": 160.6,
+          "generation_seconds": 36.991010874990025,
+          "first_pcm_seconds": 36.98537933299667,
+          "stages": {
+            "plan": {
+              "tokens": 194,
+              "seconds": 0.7621083339909092,
+              "tok_s": 254.55698533578055
+            },
+            "abc": {
+              "tokens": 1710,
+              "seconds": 4.925377624997054,
+              "tok_s": 347.18150164192184
+            },
+            "music": {
+              "tokens": 4016,
+              "seconds": 15.746430125000188,
+              "tok_s": 255.04193446512704
+            }
+          },
+          "dit_seconds": 8.9580297920038,
+          "decoder_seconds": 6.546907083000406,
+          "dit_windows": 1
+        },
+        {
+          "id": "09",
+          "status": "ok",
+          "audio_seconds": 196.08,
+          "generation_seconds": 40.11848237500817,
+          "first_pcm_seconds": 40.112414083996555,
+          "stages": {
+            "plan": {
+              "tokens": 186,
+              "seconds": 0.6956572920025792,
+              "tok_s": 267.3730328687626
+            },
+            "abc": {
+              "tokens": 1595,
+              "seconds": 4.000393291993532,
+              "tok_s": 398.7107975588963
+            },
+            "music": {
+              "tokens": 4903,
+              "seconds": 18.12254666700028,
+              "tok_s": 270.54696506468235
+            }
+          },
+          "dit_seconds": 9.420139249996282,
+          "decoder_seconds": 7.81856416699884,
+          "dit_windows": 1
+        },
+        {
+          "id": "10",
+          "status": "ok",
+          "audio_seconds": 182.04,
+          "generation_seconds": 37.99723145800817,
+          "first_pcm_seconds": 37.990896458009956,
+          "stages": {
+            "plan": {
+              "tokens": 189,
+              "seconds": 0.845055959012825,
+              "tok_s": 223.653827872873
+            },
+            "abc": {
+              "tokens": 2056,
+              "seconds": 4.891798457989353,
+              "tok_s": 420.29532035239765
+            },
+            "music": {
+              "tokens": 4552,
+              "seconds": 16.125211834005313,
+              "tok_s": 282.29086519041016
+            }
+          },
+          "dit_seconds": 8.848943874996621,
+          "decoder_seconds": 7.2177703750057844,
+          "dit_windows": 1
+        }
+      ],
+      "token_hz": 25,
+      "swaps": false,
+      "memory": {
+        "process_lifetime_peak_sum_mib": 19119.0
+      },
+      "summary": {
+        "succeeded": 10
+      },
+      "configuration": {
+        "service_ready_seconds": 13.122070789337158,
+        "peak_footprint_mib": {
+          "acemusic": 6.453125,
+          "acemusic.engine": 282.0,
+          "acemusic.backend.mlx.worker": 10240.0,
+          "acemusic.backend.mlx.lm": 8879.0
+        }
+      }
+    },
+    {
+      "index": 5,
+      "model": "ACE-Step 1.5 XL turbo",
+      "backend": "acestep.cpp",
+      "precision": "Q8_0",
+      "mode": "whole",
+      "concurrency": 1,
+      "status": "ok",
+      "samples": [
+        {
+          "id": "01",
+          "status": "ok",
+          "audio_seconds": 185.04,
+          "generation_seconds": 27.23089075088501,
+          "first_pcm_seconds": 27.23089075088501,
+          "stages": {
+            "music": {
+              "tokens": 925,
+              "seconds": 12.713,
+              "prefill_ms": 276.0,
+              "tok_s": 72.76016675843626
+            },
+            "plan": {
+              "tokens": 173,
+              "seconds": 1.972,
+              "prefill_ms": 187.0,
+              "decode_ms": 1972.0,
+              "tok_s": 87.72819472616632
+            }
+          },
+          "ar_seconds": 15.187186002731323,
+          "dit_seconds": 7.365504748153687,
+          "decoder_seconds": 4.6781999999999995
+        },
+        {
+          "id": "02",
+          "status": "ok",
+          "audio_seconds": 310.24,
+          "generation_seconds": 50.933916091918945,
+          "first_pcm_seconds": 50.933916091918945,
+          "stages": {
+            "music": {
+              "tokens": 1551,
+              "seconds": 22.067,
+              "prefill_ms": 311.0,
+              "tok_s": 70.28594734218517
+            },
+            "plan": {
+              "tokens": 225,
+              "seconds": 3.028,
+              "prefill_ms": 176.0,
+              "decode_ms": 3028.0,
+              "tok_s": 74.30647291941875
+            }
+          },
+          "ar_seconds": 25.600360870361328,
+          "dit_seconds": 16.700955221557617,
+          "decoder_seconds": 8.6326
+        },
+        {
+          "id": "03",
+          "status": "ok",
+          "audio_seconds": 195.04,
+          "generation_seconds": 33.067970752716064,
+          "first_pcm_seconds": 33.067970752716064,
+          "stages": {
+            "music": {
+              "tokens": 975,
+              "seconds": 14.91,
+              "prefill_ms": 329.0,
+              "tok_s": 65.3923541247485
+            },
+            "plan": {
+              "tokens": 183,
+              "seconds": 2.13,
+              "prefill_ms": 168.0,
+              "decode_ms": 2130.0,
+              "tok_s": 85.91549295774648
+            }
+          },
+          "ar_seconds": 17.563843727111816,
+          "dit_seconds": 9.990427025604248,
+          "decoder_seconds": 5.5137
+        },
+        {
+          "id": "04",
+          "status": "ok",
+          "audio_seconds": 379.84,
+          "generation_seconds": 64.79530000686646,
+          "first_pcm_seconds": 64.79530000686646,
+          "stages": {
+            "music": {
+              "tokens": 1899,
+              "seconds": 29.54,
+              "prefill_ms": 411.0,
+              "tok_s": 64.28571428571429
+            },
+            "plan": {
+              "tokens": 201,
+              "seconds": 2.376,
+              "prefill_ms": 206.0,
+              "decode_ms": 2376.0,
+              "tok_s": 84.5959595959596
+            }
+          },
+          "ar_seconds": 32.54035711288452,
+          "dit_seconds": 21.807542893981932,
+          "decoder_seconds": 10.4474
+        },
+        {
+          "id": "05",
+          "status": "ok",
+          "audio_seconds": 224.4,
+          "generation_seconds": 37.66080975532532,
+          "first_pcm_seconds": 37.66080975532532,
+          "stages": {
+            "music": {
+              "tokens": 1122,
+              "seconds": 17.306,
+              "prefill_ms": 307.0,
+              "tok_s": 64.83300589390963
+            },
+            "plan": {
+              "tokens": 175,
+              "seconds": 2.06,
+              "prefill_ms": 202.0,
+              "decode_ms": 2060.0,
+              "tok_s": 84.95145631067962
+            }
+          },
+          "ar_seconds": 19.9100399017334,
+          "dit_seconds": 11.16586985359192,
+          "decoder_seconds": 6.584899999999999
+        },
+        {
+          "id": "06",
+          "status": "ok",
+          "audio_seconds": 247.44,
+          "generation_seconds": 40.465744972229004,
+          "first_pcm_seconds": 40.465744972229004,
+          "stages": {
+            "music": {
+              "tokens": 1237,
+              "seconds": 18.935,
+              "prefill_ms": 293.0,
+              "tok_s": 65.32875627145498
+            },
+            "plan": {
+              "tokens": 191,
+              "seconds": 2.241,
+              "prefill_ms": 175.0,
+              "decode_ms": 2241.0,
+              "tok_s": 85.22980812137439
+            }
+          },
+          "ar_seconds": 21.693994998931885,
+          "dit_seconds": 12.25914997329712,
+          "decoder_seconds": 6.5126
+        },
+        {
+          "id": "07",
+          "status": "ok",
+          "audio_seconds": 276.24,
+          "generation_seconds": 46.21074891090393,
+          "first_pcm_seconds": 46.21074891090393,
+          "stages": {
+            "music": {
+              "tokens": 1381,
+              "seconds": 20.811,
+              "prefill_ms": 530.0,
+              "tok_s": 66.35913699485849
+            },
+            "plan": {
+              "tokens": 178,
+              "seconds": 2.158,
+              "prefill_ms": 288.0,
+              "decode_ms": 2158.0,
+              "tok_s": 82.483781278962
+            }
+          },
+          "ar_seconds": 23.80047917366028,
+          "dit_seconds": 14.824169737243652,
+          "decoder_seconds": 7.5861
+        },
+        {
+          "id": "08",
+          "status": "ok",
+          "audio_seconds": 177.2,
+          "generation_seconds": 30.288952350616455,
+          "first_pcm_seconds": 30.288952350616455,
+          "stages": {
+            "music": {
+              "tokens": 886,
+              "seconds": 13.378,
+              "prefill_ms": 441.0,
+              "tok_s": 66.2281357452534
+            },
+            "plan": {
+              "tokens": 180,
+              "seconds": 2.182,
+              "prefill_ms": 201.0,
+              "decode_ms": 2182.0,
+              "tok_s": 82.49312557286893
+            }
+          },
+          "ar_seconds": 16.230802297592163,
+          "dit_seconds": 9.161350053024293,
+          "decoder_seconds": 4.8968
+        },
+        {
+          "id": "09",
+          "status": "ok",
+          "audio_seconds": 228.64,
+          "generation_seconds": 37.670522928237915,
+          "first_pcm_seconds": 37.670522928237915,
+          "stages": {
+            "music": {
+              "tokens": 1143,
+              "seconds": 17.556,
+              "prefill_ms": 272.0,
+              "tok_s": 65.10594668489405
+            },
+            "plan": {
+              "tokens": 239,
+              "seconds": 3.021,
+              "prefill_ms": 82.0,
+              "decode_ms": 3021.0,
+              "tok_s": 79.11287653095002
+            }
+          },
+          "ar_seconds": 20.95262098312378,
+          "dit_seconds": 10.580901945114135,
+          "decoder_seconds": 6.137
+        },
+        {
+          "id": "10",
+          "status": "ok",
+          "audio_seconds": 243.44,
+          "generation_seconds": 38.760594844818115,
+          "first_pcm_seconds": 38.760594844818115,
+          "stages": {
+            "music": {
+              "tokens": 1217,
+              "seconds": 18.15,
+              "prefill_ms": 179.0,
+              "tok_s": 67.05234159779614
+            },
+            "plan": {
+              "tokens": 200,
+              "seconds": 2.293,
+              "prefill_ms": 86.0,
+              "decode_ms": 2293.0,
+              "tok_s": 87.22197993894461
+            }
+          },
+          "ar_seconds": 20.74791193008423,
+          "dit_seconds": 11.530382914733886,
+          "decoder_seconds": 6.4823
+        }
+      ],
+      "token_hz": 5,
+      "swaps": false,
+      "memory": {
+        "process_lifetime_peak_sum_mib": 14336.0
+      },
+      "summary": {
+        "succeeded": 10
+      },
+      "configuration": {
+        "warmup_seconds": 26.11633801460266,
+        "dit": "acestep-v15-xl-turbo-Q8_0.gguf",
+        "lm": "acestep-5Hz-lm-4B-Q8_0.gguf",
+        "keep_loaded": true,
+        "peak_footprint_mib": 14336.0
+      }
+    },
+    {
+      "index": 6,
+      "model": "ACE-Step 1.5 XL turbo",
+      "backend": "acestep.cpp",
+      "precision": "BF16",
+      "mode": "whole",
+      "concurrency": 1,
+      "status": "ok",
+      "samples": [
+        {
+          "id": "01",
+          "status": "ok",
+          "audio_seconds": 227.6,
+          "generation_seconds": 36.26214575767517,
+          "first_pcm_seconds": 36.26214575767517,
+          "stages": {
+            "music": {
+              "tokens": 1138,
+              "seconds": 17.05,
+              "prefill_ms": 326.0,
+              "tok_s": 66.7448680351906
+            },
+            "plan": {
+              "tokens": 167,
+              "seconds": 1.927,
+              "prefill_ms": 203.0,
+              "decode_ms": 1927.0,
+              "tok_s": 86.66320705760249
+            }
+          },
+          "ar_seconds": 19.5142719745636,
+          "dit_seconds": 10.906073783111573,
+          "decoder_seconds": 5.8418
+        },
+        {
+          "id": "02",
+          "status": "ok",
+          "audio_seconds": 299.44,
+          "generation_seconds": 47.79490518569946,
+          "first_pcm_seconds": 47.79490518569946,
+          "stages": {
+            "music": {
+              "tokens": 1497,
+              "seconds": 21.948,
+              "prefill_ms": 394.0,
+              "tok_s": 68.20667031164571
+            },
+            "plan": {
+              "tokens": 177,
+              "seconds": 2.149,
+              "prefill_ms": 176.0,
+              "decode_ms": 2149.0,
+              "tok_s": 82.36389018147976
+            }
+          },
+          "ar_seconds": 24.691375255584717,
+          "dit_seconds": 15.293929930114746,
+          "decoder_seconds": 7.8096000000000005
+        },
+        {
+          "id": "03",
+          "status": "ok",
+          "audio_seconds": 175.04,
+          "generation_seconds": 29.580438375473022,
+          "first_pcm_seconds": 29.580438375473022,
+          "stages": {
+            "music": {
+              "tokens": 875,
+              "seconds": 13.536,
+              "prefill_ms": 281.0,
+              "tok_s": 64.64243498817967
+            },
+            "plan": {
+              "tokens": 175,
+              "seconds": 1.984,
+              "prefill_ms": 171.0,
+              "decode_ms": 1984.0,
+              "tok_s": 88.20564516129032
+            }
+          },
+          "ar_seconds": 16.006883144378662,
+          "dit_seconds": 8.87755523109436,
+          "decoder_seconds": 4.696
+        },
+        {
+          "id": "04",
+          "status": "ok",
+          "audio_seconds": 355.04,
+          "generation_seconds": 59.47487497329712,
+          "first_pcm_seconds": 59.47487497329712,
+          "stages": {
+            "music": {
+              "tokens": 1775,
+              "seconds": 27.322,
+              "prefill_ms": 349.0,
+              "tok_s": 64.96596149623015
+            },
+            "plan": {
+              "tokens": 196,
+              "seconds": 2.334,
+              "prefill_ms": 201.0,
+              "decode_ms": 2334.0,
+              "tok_s": 83.97600685518424
+            }
+          },
+          "ar_seconds": 30.230020999908447,
+          "dit_seconds": 19.555753973388672,
+          "decoder_seconds": 9.6891
+        },
+        {
+          "id": "05",
+          "status": "ok",
+          "audio_seconds": 261.2,
+          "generation_seconds": 43.992552042007446,
+          "first_pcm_seconds": 43.992552042007446,
+          "stages": {
+            "music": {
+              "tokens": 1306,
+              "seconds": 20.098,
+              "prefill_ms": 421.0,
+              "tok_s": 64.9815902079809
+            },
+            "plan": {
+              "tokens": 204,
+              "seconds": 2.454,
+              "prefill_ms": 198.0,
+              "decode_ms": 2454.0,
+              "tok_s": 83.12958435207824
+            }
+          },
+          "ar_seconds": 23.212913990020752,
+          "dit_seconds": 13.435138051986694,
+          "decoder_seconds": 7.3445
+        },
+        {
+          "id": "06",
+          "status": "ok",
+          "audio_seconds": 255.04,
+          "generation_seconds": 41.483814001083374,
+          "first_pcm_seconds": 41.483814001083374,
+          "stages": {
+            "music": {
+              "tokens": 1275,
+              "seconds": 19.396,
+              "prefill_ms": 267.0,
+              "tok_s": 65.73520313466693
+            },
+            "plan": {
+              "tokens": 142,
+              "seconds": 1.637,
+              "prefill_ms": 165.0,
+              "decode_ms": 1637.0,
+              "tok_s": 86.74404398289555
+            }
+          },
+          "ar_seconds": 21.484211921691895,
+          "dit_seconds": 12.975602079391479,
+          "decoder_seconds": 7.024
+        },
+        {
+          "id": "07",
+          "status": "ok",
+          "audio_seconds": 208.64,
+          "generation_seconds": 36.096569299697876,
+          "first_pcm_seconds": 36.096569299697876,
+          "stages": {
+            "music": {
+              "tokens": 1043,
+              "seconds": 15.655,
+              "prefill_ms": 582.0,
+              "tok_s": 66.62408176301501
+            },
+            "plan": {
+              "tokens": 223,
+              "seconds": 2.698,
+              "prefill_ms": 281.0,
+              "decode_ms": 2698.0,
+              "tok_s": 82.6538176426983
+            }
+          },
+          "ar_seconds": 19.24236512184143,
+          "dit_seconds": 11.206904177856444,
+          "decoder_seconds": 5.6473
+        },
+        {
+          "id": "08",
+          "status": "ok",
+          "audio_seconds": 203.44,
+          "generation_seconds": 34.00937104225159,
+          "first_pcm_seconds": 34.00937104225159,
+          "stages": {
+            "music": {
+              "tokens": 1017,
+              "seconds": 15.181,
+              "prefill_ms": 364.0,
+              "tok_s": 66.99163427969172
+            },
+            "plan": {
+              "tokens": 193,
+              "seconds": 2.267,
+              "prefill_ms": 195.0,
+              "decode_ms": 2267.0,
+              "tok_s": 85.13453903837672
+            }
+          },
+          "ar_seconds": 18.013466119766235,
+          "dit_seconds": 10.371504922485352,
+          "decoder_seconds": 5.6244
+        },
+        {
+          "id": "09",
+          "status": "ok",
+          "audio_seconds": 200.0,
+          "generation_seconds": 32.08995461463928,
+          "first_pcm_seconds": 32.08995461463928,
+          "stages": {
+            "music": {
+              "tokens": 1000,
+              "seconds": 14.925,
+              "prefill_ms": 185.0,
+              "tok_s": 67.00167504187604
+            },
+            "plan": {
+              "tokens": 206,
+              "seconds": 2.457,
+              "prefill_ms": 79.0,
+              "decode_ms": 2457.0,
+              "tok_s": 83.84208384208384
+            }
+          },
+          "ar_seconds": 17.663606643676758,
+          "dit_seconds": 9.106047970962525,
+          "decoder_seconds": 5.3203000000000005
+        },
+        {
+          "id": "10",
+          "status": "ok",
+          "audio_seconds": 205.04,
+          "generation_seconds": 31.880160093307495,
+          "first_pcm_seconds": 31.880160093307495,
+          "stages": {
+            "music": {
+              "tokens": 1025,
+              "seconds": 14.704,
+              "prefill_ms": 180.0,
+              "tok_s": 69.70892274211099
+            },
+            "plan": {
+              "tokens": 166,
+              "seconds": 1.927,
+              "prefill_ms": 86.0,
+              "decode_ms": 1927.0,
+              "tok_s": 86.14426569797612
+            }
+          },
+          "ar_seconds": 16.927053213119507,
+          "dit_seconds": 9.506406880187988,
+          "decoder_seconds": 5.4467
+        }
+      ],
+      "token_hz": 5,
+      "swaps": false,
+      "memory": {
+        "process_lifetime_peak_sum_mib": 19456.0
+      },
+      "summary": {
+        "succeeded": 10
+      },
+      "configuration": {
+        "warmup_seconds": 49.39153289794922,
+        "dit": "acestep-v15-xl-turbo-BF16.gguf",
+        "lm": "acestep-5Hz-lm-4B-Q8_0.gguf",
+        "keep_loaded": true,
+        "peak_footprint_mib": 19456.0
+      }
+    }
+  ],
+  "pending": [
+    {
+      "model": "ACE Music V1 Flash",
+      "device": "rtx3080",
+      "runtime": null
+    },
+    {
+      "model": "ACE-Step 1.5 XL turbo",
+      "device": "rtx3080",
+      "runtime": null
+    },
+    {
+      "model": "ACE Music V1 Flash",
+      "device": "rtx5060",
+      "runtime": null
+    },
+    {
+      "model": "ACE-Step 1.5 XL turbo",
+      "device": "rtx5060",
+      "runtime": null
+    }
+  ],
+  "devices": [
+    {
+      "id": "m5max",
+      "name": "Apple M5 Max",
+      "memory": "48 GB",
+      "measured": true
+    },
+    {
+      "id": "rtx3080",
+      "name": "NVIDIA RTX 3080",
+      "memory": "10 GB",
+      "measured": false
+    },
+    {
+      "id": "rtx5060",
+      "name": "NVIDIA RTX 5060",
+      "memory": "8 GB",
+      "measured": false
+    }
+  ],
+  "device": {
+    "gpu": {
+      "name": "Apple M5 Max",
+      "runtime": "metal"
+    },
+    "unified_memory": true,
+    "ram_mib": 49152
+  },
+  "total_samples": 70,
+  "resolved_samples": 70,
+  "completed_samples": 70
+}

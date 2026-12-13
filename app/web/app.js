@@ -7,10 +7,19 @@ let currentJobId = null;
 let workspaceRefreshing = false;
 let modelSettingsInitialized = false;
 let projectAssetSignature = '';
+let historyPending=0,historyQueryTimer;
+const historyMarkup=new WeakMap();
+const historyAudioObserver=typeof IntersectionObserver==='function'?new IntersectionObserver(entries=>{
+  for(const {target,isIntersecting} of entries){
+    if(!isIntersecting||!target.isConnected)continue;
+    historyAudioObserver.unobserve(target);
+    target.preload='metadata';
+  }
+}):null;
 let historyOffset = 0, historyTotal = 0, historyLoadRevision = 0; const historyPageSize = 10;
 let historyPageJobs = [], jobCleanupBusy = false; const selectedHistoryJobs = new Set();
-let availableUpdate = null;
-let updateInstalling = false;
+
+
 const panelStates = new Map();
 const observedJobs = new Map();
 function savedValue(key, value) {
@@ -51,6 +60,8 @@ function studioDialog({title = '提示', message = '', confirmLabel = '确定', 
       const cancel = document.createElement('button');
       cancel.className = 'ghost';
       cancel.value = 'cancel';
+    cancel.type = 'button';
+    cancel.onclick = () => dialog.close('cancel');
       cancel.textContent = cancelLabel;
       actions.append(cancel);
     }
@@ -145,7 +156,7 @@ function renderPanelResults(jobs) {
   for (const panel of ['create', 'plan', 'remix', 'cover', 'midi']) {
     const target = $(panel==='midi'?'#midi-gen-result':`#${panel}-result`);
     if (!target) continue;
-    const job = jobs.find(item => ['generate', 'reference_cover', 'voice_convert', 'render_plan', 'decode', 'mulacover_remix'].includes(item.kind) && resultPanel(item) === panel && scopedProject(item) === projectId);
+    const job = jobs.find(item => (item.kind.startsWith("ace_") || ['generate', 'reference_cover', 'voice_convert', 'render_plan', 'decode', 'mulacover_remix'].includes(item.kind)) && resultPanel(item) === panel && scopedProject(item) === projectId);
     if (!job) {
       if (target.dataset.projectScope !== scope) {
         target.replaceChildren();
@@ -155,15 +166,26 @@ function renderPanelResults(jobs) {
       target.dataset.projectScope = scope;
       continue;
     }
-    const signature = `${scope}:${job.id}:${job.status}:${job.result?.completed_candidates || 0}`;
+    const signature = `${scope}:${job.id}:${job.status}:${job.kind.startsWith("ace_")?[job.stage,job.ace_precision,job.archive_removed,job.resumable,job.asset_error].join("/"):""}:${job.result?.completed_candidates || 0}:${job.asset_ids?.length||0}:${job.ace_sessions?.map(x=>x.status+Boolean(x.frames)).join()||""}:${job.resumed_by||""}`;
     const olderMidi = panel==='midi' && job.status!=='complete' ? jobs.find(item=>item.id!==job.id&&item.kind==='mulacover_remix'&&resultPanel(item)==='midi'&&scopedProject(item)===projectId&&item.status==='complete'&&item.result?.audio) : null;
     const previous = observedJobs.get(job.id);
     observedJobs.set(job.id, job.status);
     const resultPresent=target.hasChildNodes()&&(!olderMidi||target.querySelector('.midi-previous-result'));
-    if (panelStates.get(panel) === signature && resultPresent) continue;
+    if (panelStates.get(panel) === signature && resultPresent) {
+      if (job.kind.startsWith('ace_')) window.aceStudio?.updateLive(target,job);
+      continue;
+    }
     panelStates.set(panel, signature);
     target.dataset.projectScope = scope;
     target.dataset.jobId = job.id;
+    if (job.kind.startsWith('ace_') && window.aceStudio) {
+      target.innerHTML = window.aceStudio.cards(job);
+      if (previous && !TERMINAL.has(previous) && TERMINAL.has(job.status) &&
+          target.closest('.panel').classList.contains('active') &&
+          !document.activeElement?.matches('input,textarea,select') && !document.querySelector('dialog[open]'))
+        target.scrollIntoView({behavior:'smooth',block:'nearest'});
+      continue;
+    }
     if (!TERMINAL.has(job.status)) {
       target.innerHTML = `<div class="result-card"><b>作品正在制作中</b><p class="meta">完成后，播放器会直接显示在这里。</p><button class="ghost compact" onclick="openTaskCenter()">查看生成进度</button></div>`;
       if (job.result?.comparison && job.result?.candidates?.length) {
@@ -182,9 +204,14 @@ function renderPanelResults(jobs) {
 
 async function api(path, options = {}) {
   const response = await fetch(path, options);
+  const text = await response.text();
   let data;
-  try { data = await response.json(); } catch { data = {error: await response.text()}; }
-  if (!response.ok) throw new Error(data.error || `HTTP ${response.status}`);
+  try { data = JSON.parse(text); }
+  catch {
+    const detail = !response.ok && !/^\s*</.test(text) ? text.trim().slice(0,240) : '';
+    throw new Error(detail || `服务返回了无法读取的内容（HTTP ${response.status}）`);
+  }
+  if (!response.ok) throw Object.assign(new Error(data?.error || `HTTP ${response.status}`), {status:response.status});
   return data;
 }
 
@@ -272,6 +299,7 @@ $('#cover-reuse-seed').onclick = () => {
 refreshCoverSeedMode();
 
 function kindLabel(kind) {
+  if(window.aceStudio?.kinds[kind]) return window.aceStudio.kinds[kind];
   return ({
     assistant: 'AI 创作助手',
     rvc_import: '导入训练素材', rvc_separate: '整理人声素材', rvc_train: '训练专属音色',
@@ -287,6 +315,7 @@ function kindLabel(kind) {
 }
 
 function stageLabel(stage) {
+  if (stage?.startsWith('ace_')) return ({ace_continued:'已转入续作',ace_loading:'加载 ACE 模型',ace_generate:'生成中',ace_abc:'编写乐谱',ace_plan:'规划编曲',ace_audio:'合成音频',ace_dit:'生成音频',ace_decoder:'解码音频',ace_export:'导出作品',ace_notation:'渲染乐谱',ace_transcribe:'识别旋律'})[stage]||'ACE 处理中';
   return ({
     queued: '等待开始', starting: '正在加载模型', candidate: '正在准备生成版本',
     midi_decode: '正在解码音乐', midi_tempo: '正在估计速度', midi_notes: '正在识别旋律与鼓组',
@@ -299,7 +328,7 @@ function stageLabel(stage) {
     rvc_index: '正在生成音色索引', rvc_export: '正在加入音色库', rvc_infer: '正在生成音色试听',
     yue2_training_assets: '正在安装训练资源', yue2_prepare: '正在生成训练 token',
     yue2_loading: '正在加载 YuE2 基模', yue2_training: '正在训练歌曲风格',
-    pausing: '正在完成当前训练步并保存', paused: '训练已安全暂停',
+    pausing: '正在保存暂停进度', paused: '已安全暂停', stopped: '已停止', created: '等待调度',
     planning: '正在创作旋律与和弦', semantic: '正在生成音乐结构',
     synthesis: '正在合成人声与伴奏', decoding: '正在输出音频',
     loading_transcriber: '正在加载转谱模型', transcribing: '正在从音频提取旋律',
@@ -316,6 +345,15 @@ function stageLabel(stage) {
 }
 
 function stageHint(job) {
+  if(job.kind.startsWith('ace_')){
+    if(job.status==='pausing')return '正在保存进度，请等到任务显示已安全暂停后再关闭服务。';
+    if(job.status==='cancelling')return '正在停止生成并释放显存。';
+    if(job.stage==='ace_loading')return '正在加载本地模型。首次编译可能需要几分钟，完成后会自动继续。';
+    if(job.kind==='ace_preview')return '正在准备谱面和导听音频。';
+    if(job.kind==='ace_transcribe')return '正在识别原曲旋律并整理 ABC 乐谱。';
+    if(job.stage==='ace_export')return '正在写入作品和参数文件。';
+    if(job.ace_sessions?.length)return job.ace_sessions.map((s,i)=>'版本 '+(i+1)+' · '+stageLabel(s.status)+(s.frames?' '+(s.frames/48000).toFixed(2)+' 秒':'')).join('　');
+  }
   if (job.kind === 'rvc_storage_move') return '正在本机复制并校验数据，全部通过后切换目录。原目录会保留为备份。';
   if (job.kind === 'assistant') return '文本创作与音乐任务串行。已完成的内容会保留在 AI 创作助手页面，可编辑后发送到其他页面。';
   if (job.comparison_backend && ['loading_voice_model','converting_voice'].includes(job.stage)) return `正在制作 ${job.comparison_backend === 'rvc' ? 'RVC' : 'Seed-VC'} 对比音频。两种转换依次执行，已完成的结果会保留。`;
@@ -368,7 +406,7 @@ function failureMarkup(error) {
   const reason = oom ? '显存不足，任务已停止。先点“清理显存（不删文件）”，再在高级设置选择“低显存保护（单批次）”，然后用保存的阶段结果重新运行。关闭其他占用显卡的程序也会有帮助；预算还包含 2 GiB 预留。' : publicErrorSummary(error?.message);
   const generatedAudio = job.generated_result?.audio;
   const generatedRel = generatedAudio && id ? relativeAudio(job, generatedAudio) : null;
-  const intermediate = generatedRel ? `<p>歌曲已生成，可先试听：</p><audio controls preload="metadata" aria-label="已生成歌曲试听" src="${audioUrl(id, generatedRel)}"></audio>` : '';
+  const intermediate = generatedRel ? `<p>歌曲已生成，可先试听：</p><audio controls preload="metadata" aria-label="已生成歌曲试听" src="${studioPreviewUrl(audioUrl(id, generatedRel))}"></audio>` : '';
   const phase = job.failed_stage ? `<p>失败阶段：${escapeHtml(stageLabel(job.failed_stage))}</p>` : '';
   const retry = id && ['generate', 'reference_cover', 'voice_convert', 'render_plan', 'mulacover_remix', 'midi_extract'].includes(job.kind) ? `<button class="primary compact" data-kind="${job.kind}" onclick="resumeJob('${id}', this)">${job.resumable ? '从已保存阶段继续' : '重新运行'}</button>` : '';
   const actions = id ? `<div class="toolbar failure-actions">${retry}<button class="ghost compact" onclick="toggleJobLog('${id}', this)">查看任务日志</button></div><pre class="job-log hidden"></pre>` : '';
@@ -387,17 +425,17 @@ async function resumeJob(id, button) {
       options.body = JSON.stringify({memory_budget_gib: generationMemoryBudget(), model_loading: generationModelLoading()});
     }
     const job = await api(`/api/jobs/${id}/resume`, options);
-    const panel = savedValue(`job-panel:${id}`) || button.closest('.panel')?.id;
+    const panel = savedValue(`job-panel:${id}`) || job.result_panel || button.closest('.panel')?.id;
     if (['create', 'plan', 'remix', 'cover'].includes(panel)) savedValue(`job-panel:${job.id}`, panel);
-    bindButton(button, job);
-    await refreshWorkspace();
+    if(!job.kind.startsWith('ace_'))bindButton(button, job);
+    await Promise.all([refreshWorkspace(),loadHistory()]);
     $('#task-center').scrollIntoView({behavior: 'smooth', block: 'start'});
   } catch (error) { button.disabled = false; alert(error.message); }
 }
 window.resumeJob = resumeJob;
 
 async function toggleJobLog(id, button) {
-  const target = button.closest('.failure-card, .history-card')?.querySelector('.job-log');
+  const target = button.closest('.failure-card, .history-card, .ace-output')?.querySelector('.job-log');
   if (!target) return;
   if (!target.classList.contains('hidden')) {
     target.classList.add('hidden'); button.textContent = '查看任务日志'; return;
@@ -441,6 +479,7 @@ async function saveModelDirectory(value) {
       body: JSON.stringify({model_directory: value})
     });
     renderModelSettings(data);
+    await window.aceStudio?.refreshStatus();
     const ready = data.ready?.capabilities || {};
     const usable = ready.generation && ready.transcription && ready.voice_conversion;
     $('#model-settings-result').textContent = usable ? '模型目录已保存，生成、转谱和参考音色均可用。' : '路径已保存，但模型尚不完整；请按左侧说明放置全部文件后运行自检。';
@@ -451,6 +490,14 @@ async function saveModelDirectory(value) {
 }
 
 function taskSteps(job) {
+  if(job.kind.startsWith('ace_')){
+    const step=job.stage;
+    if(job.kind==='ace_preview')return [['starting','准备乐谱'],['ace_notation','渲染与导听']];
+    if(job.kind==='ace_transcribe')return [['starting','读取原曲'],['ace_loading','加载模型'],['ace_transcribe','识别乐谱']];
+    return [['starting','启动'],['ace_loading','加载模型'],
+        [['ace_plan','ace_abc','ace_audio','ace_dit','ace_decoder'].includes(step)?step:'ace_generate',
+          job.kind==='ace_plan'?'编曲':job.kind==='ace_score'?'写谱':'生成'],['ace_export','导出']];
+  }
   return {
     generate: [['starting', '加载模型'], ['planning', '创作乐谱'], ['semantic', '生成结构'], ['synthesis', '合成人声与伴奏'], ['decoding', '输出音频']],
     render_plan: [['starting', '加载模型'], ['semantic', '生成结构'], ['synthesis', '合成人声与伴奏'], ['decoding', '输出音频']],
@@ -467,6 +514,18 @@ function taskSteps(job) {
 }
 
 function taskProgress(job) {
+  if (job.kind.startsWith('ace_') && job.ace_sessions?.length && job.stage!=='ace_export'){
+    const done=job.ace_sessions.filter(x=>['complete','failed','stopped','paused'].includes(x.status)).length;
+    const frames=Math.max(...job.ace_sessions.map(x=>Number(x.frames)||0));
+    if(frames || job.ace_sessions.length>1){
+      const count=job.ace_sessions.length, multiple=count>1;
+      const timed=job.ace_sessions.every(x=>Number(x.target_seconds)>0);
+      const fraction=job.ace_sessions.reduce((sum,x)=>sum+(['complete','failed','stopped','paused'].includes(x.status)?1:
+        timed?Math.min(.99,(Number(x.frames)||0)/48000/Number(x.target_seconds)):0),0);
+      return {value:timed||done>0?Math.min(done<count?99:100,Math.round(100*fraction/count)):null,
+        label:(frames?(multiple?'最长已生成 ':'已生成 ')+(frames/48000).toFixed(1)+' 秒':'')+(multiple?'  已结束 '+done+'/'+count+' 版':'')};
+    }
+  }
   const explicit = Number(job.progress);
   if (job.progress !== null && job.progress !== undefined && Number.isFinite(explicit) && explicit >= 0) {
     const value = Math.max(0, Math.min(100, Math.round(explicit * 100)));
@@ -483,7 +542,7 @@ function taskProgress(job) {
 }
 
 function stepsFor(job) {
-  if (job.kind === 'assistant') return '';
+  if (job.kind === 'assistant' || ['cancelling','pausing'].includes(job.status)) return '';
   const steps = taskSteps(job);
   const stage = job.stage === 'candidate' ? 'starting' : job.stage;
   const current = Math.max(0, steps.findIndex(([key]) => key === stage));
@@ -493,12 +552,14 @@ function stepsFor(job) {
 function setSubmitting(button) {
   if (!button) return;
   button.dataset.idleLabel ||= button.textContent.trim();
+  button.dataset.submitting='1';
   button.disabled = true;
   button.textContent = '正在提交…';
 }
 
 function bindButton(button, job) {
   if (!button) return;
+  delete button.dataset.submitting;
   button.dataset.jobId = job.id;
   buttonBindings.set(job.id, button);
   updateButton(button, job);
@@ -509,12 +570,22 @@ function restoreButton(button) {
   const id = button.dataset.jobId;
   if (id) buttonBindings.delete(id);
   delete button.dataset.jobId;
+  delete button.dataset.submitting;
   button.textContent = button.dataset.idleLabel || button.textContent;
-  button.disabled = (button.id === 'transcribe-button' && !inputHasSource($('#cover-file'))) ||
-    (button.id === 'generate-reference-cover' &&
-      (($('#voice-backend').value !== 'seed-vc' && !$('#rvc-cover-model').value) ||
-       ($('#voice-backend').value !== 'rvc' && !inputHasSource($('#reference-file'))) ||
-       ($('#cover-mode').value === 'direct' && !inputHasSource($('#cover-file')))));
+  button.disabled = button.id === 'transcribe-button' && !inputHasSource($('#cover-file'));
+  if (button.id === 'generate-reference-cover') refreshCoverAction();
+}
+
+function refreshCoverAction() {
+  const button = $('#generate-reference-cover');
+  if (button.dataset.jobId || button.dataset.submitting) return;
+  const direct = $('#cover-mode').value === 'direct', backend = $('#voice-backend').value;
+  const instrumental = !direct && $('#cover').dataset.instrumental === 'true';
+  button.disabled = instrumental || (direct && !inputHasSource($('#cover-file'))) ||
+    (backend !== 'rvc' && !inputHasSource($('#reference-file'))) ||
+    (backend !== 'seed-vc' && (!$('#rvc-cover-model').value || !$('#rvc-cover-speaker').value));
+  button.title = instrumental ? '纯器乐没有可转换的人声，请使用旋律重制' : '';
+  button.textContent = button.dataset.idleLabel || button.textContent;
 }
 
 function updateButton(button, job, queuePosition = 0) {
@@ -525,9 +596,9 @@ function updateButton(button, job, queuePosition = 0) {
   else if (!TERMINAL.has(job.status)) button.textContent = `${kindLabel(job.kind)}中 · ${stageLabel(job.stage).replace(/^正在/, '')}`;
 }
 
-function updateBoundButtons(jobs, queued) {
+function updateBoundButtons(jobs, queued, hiddenQueued = 0) {
   const byId = new Map(jobs.map(job => [job.id, job]));
-  const positions = new Map(queued.map((job, index) => [job.id, index + 1]));
+  const positions = new Map(queued.map((job, index) => [job.id, hiddenQueued + index + 1]));
   for (const [id, button] of buttonBindings) {
     if(button.dataset.jobId!==id){buttonBindings.delete(id);continue;}
     const job = byId.get(id);
@@ -538,7 +609,7 @@ function updateBoundButtons(jobs, queued) {
 
 function renderRunningJob(job) {
   const summary = job.summary ? `<p class="task-summary">${escapeHtml(job.summary)}</p>` : '';
-  return `<article class="running-job"><div class="task-card-head"><div><span class="task-type">当前正在执行 · ${escapeHtml(kindLabel(job.kind))}</span><b>${escapeHtml(stageLabel(job.stage))}</b></div><button class="danger compact" type="button" data-cancel-job="${escapeHtml(job.id)}" ${job.status === 'cancelling' ? 'disabled' : ''}>${job.status === 'cancelling' ? '正在取消…' : '取消本任务'}</button></div><p class="task-hint">${escapeHtml(stageHint(job))}</p>${summary}${stepsFor(job)}<div class="task-meta"><span>${escapeHtml(sourceLabel(job.source))}</span><span>已运行 ${elapsed(job)}</span><span title="${escapeHtml(job.id)}">任务 ${escapeHtml(shortId(job.id))}</span></div></article>`;
+  return `<article class="running-job"><div class="task-card-head"><div><span class="task-type">当前正在执行 · ${escapeHtml(kindLabel(job.kind))}</span><b>${escapeHtml(stageLabel(['pausing','cancelling'].includes(job.status)?job.status:job.stage))}</b></div><button class="danger compact" type="button" data-cancel-job="${escapeHtml(job.id)}" ${job.status === 'cancelling' || job.stage==='ace_export' ? 'disabled' : ''}>${job.stage==='ace_export'?'正在导出…':job.status === 'cancelling' ? '正在取消…' : '取消本任务'}</button></div><p class="task-hint">${escapeHtml(stageHint(job))}</p>${summary}${stepsFor(job)}<div class="task-meta"><span>${escapeHtml(sourceLabel(job.source))}</span><span>已运行 ${elapsed(job)}</span><span title="${escapeHtml(job.id)}">任务 ${escapeHtml(shortId(job.id))}</span></div></article>`;
 }
 
 function renderQueuedJob(job, position) {
@@ -547,14 +618,17 @@ function renderQueuedJob(job, position) {
 
 function renderTaskCenter(healthData, jobs) {
   const active = jobs.filter(job => !TERMINAL.has(job.status));
-  const current = jobs.find(job => job.id === healthData.current_job) || active.find(job => job.status !== 'queued');
+  const current = active.find(job => job.id === healthData.current_job) || active.find(job => job.status !== 'queued');
   const queued = active.filter(job => job.id !== current?.id && job.status === 'queued').sort((a, b) => a.created_at - b.created_at);
   const queuedTotal = Math.max(queued.length, Number(healthData.queued || 0));
   const hiddenQueued = Math.max(0, queuedTotal - queued.length);
   currentJobId = current?.id || null;
   const cancelActive = $('#cancel-active');
-  cancelActive.disabled = !currentJobId;
-  cancelActive.title = currentJobId ? '取消当前正在执行的任务' : '当前没有正在执行的任务';
+  const cancelling = current?.status === 'cancelling' || cancellationPending.has(currentJobId);
+  const exporting = current?.stage === 'ace_export';
+  cancelActive.disabled = !currentJobId || cancelling || exporting;
+  cancelActive.title = !currentJobId ? '当前没有正在执行的任务' : exporting ? '正在导出作品，不能取消' :
+    cancelling ? '正在取消当前任务' : '取消当前正在执行的任务';
   $('#task-center').classList.toggle('hidden', !current && !queued.length);
   $('#running-section').classList.toggle('hidden', !current);
   $('#queue-section').classList.toggle('hidden', !queued.length);
@@ -564,14 +638,15 @@ function renderTaskCenter(healthData, jobs) {
   const workload = $('#task-center-jump');
   workload.classList.toggle('hidden', !current && !queued.length);
   const progress = current ? taskProgress(current) : null;
-  $('#background-progress-title').textContent = current ? `${kindLabel(current.kind)} · ${stageLabel(current.stage)}` : '后台任务正在排队';
+  $('#background-progress-title').textContent = current ? `${kindLabel(current.kind)} · ${stageLabel(['pausing','cancelling'].includes(current.status) ? current.status : current.stage)}` : '后台任务正在排队';
   $('#background-progress-detail').textContent = current ? `${progress?.label || '处理中'}${queuedTotal ? ` · ${queuedTotal} 个等待` : ''}` : `${queuedTotal} 个任务等待开始`;
-  $('#background-progress-track').classList.toggle('hidden', !progress);
+  $('#background-progress-track').classList.toggle('hidden', progress?.value == null);
   $('#background-progress-bar').style.width = `${progress?.value || 0}%`;
   workload.setAttribute('aria-label', `打开后台任务进度：${$('#background-progress-title').textContent}，${$('#background-progress-detail').textContent}`);
-  const cover = jobs.find(job => job.kind === 'reference_cover' && !TERMINAL.has(job.status));
+  const cover = jobs.find(job => job.kind === 'reference_cover' && !TERMINAL.has(job.status) &&
+    String(job.project_id || '') === String(window.workbenchProjectId?.() || ''));
   if (cover && !$('#generate-reference-cover').dataset.jobId) bindButton($('#generate-reference-cover'), cover);
-  updateBoundButtons(jobs, queued);
+  updateBoundButtons(jobs, queued, hiddenQueued);
 }
 
 function renderHealth(data) {
@@ -604,6 +679,7 @@ async function refreshWorkspace() {
       if(current)jobs.unshift(current);
     }
     renderHealth(healthData); renderTaskCenter(healthData, jobs);
+    refreshHistoryProgress(jobs);
     if(String(window.workbenchProjectId?.()||'')===projectId)renderPanelResults(panelData.jobs);
     const assetJob = listData.jobs.find(job => job.asset_ids?.length);
     const assetSignature = assetJob ? `${assetJob.id}:${assetJob.asset_ids.length}` : '';
@@ -616,6 +692,8 @@ async function refreshWorkspace() {
 
 async function submit(kind, request, resultTarget, button = null, projectScope = String(window.workbenchProjectId?.() || '')) {
   setSubmitting(button);
+  const submission=globalThis.crypto?.randomUUID?.() || `${Date.now()}-${Math.random()}`;
+  if(button)button.dataset.submitting=submission;
   try {
     const generation = ['generate', 'plan', 'render_plan', 'mulacover_remix'].includes(kind) ? request : kind === 'reference_cover' ? request.generate : null;
     if (generation) {
@@ -623,11 +701,12 @@ async function submit(kind, request, resultTarget, button = null, projectScope =
       generation.model_loading = generationModelLoading();
     }
     const activeProject = projectScope;
+    if (activeProject && kind.startsWith('ace_')) request.project_id = activeProject;
     if (activeProject && ['generate','plan','render_plan','reference_cover','voice_convert','transcribe','mulacover_remix'].includes(kind)) {
       if (kind === 'reference_cover') request.generate.project_id = activeProject;
       else request.project_id = activeProject;
     }
-    const clientRequestId = globalThis.crypto?.randomUUID?.() || `${Date.now()}-${Math.random()}`;
+    const clientRequestId = submission;
     const job = await api('/api/jobs', {method: 'POST', headers: {'Content-Type': 'application/json'}, body: JSON.stringify({kind, request, source: 'webui', client_request_id: clientRequestId, result_panel: resultTarget?.closest('.panel')?.id})});
     if (resultTarget?.closest('.panel')?.id === 'cover' && generation && String(window.workbenchProjectId?.() || '') === projectScope) {
       setCoverSeedUsed(generation.seed);
@@ -635,8 +714,14 @@ async function submit(kind, request, resultTarget, button = null, projectScope =
       window.assistantDraftChanged?.('cover');
     }
     rememberResult(job, resultTarget);
-    bindButton(button, job); await refreshWorkspace(); return await waitForJob(job.id, resultTarget);
-  } catch (error) { if(String(window.workbenchProjectId?.()||'')===projectScope&&(!error.jobId||button?.dataset.jobId===error.jobId))restoreButton(button); error.projectScope=projectScope; throw error; }
+    if(button?.dataset.submitting===submission)bindButton(button,job);
+    await refreshWorkspace();
+    return await waitForJob(job.id, resultTarget);
+  } catch (error) {
+    if(button?.dataset.submitting===submission || (error.jobId && button?.dataset.jobId===error.jobId))restoreButton(button);
+    error.projectScope=projectScope;
+    throw error;
+  }
 }
 
 function renderScopedFailure(target, error, projectScope = error?.projectScope) {
@@ -667,6 +752,11 @@ async function waitForJob(id, resultTarget) {
   }
 }
 
+function studioPreviewUrl(url) {
+  if(!url || !(/^\/api\/files\/[^?]+\.flac(?:\?|$)/i.test(url) || /^\/api\/workbench\/assets\/[^/]+\/content(?:\?|$)/.test(url)))return url;
+  if(/[?&]preview=wav(?:&|$)/.test(url))return url;
+  return url+(url.includes('?')?'&':'?')+'preview=wav';
+}
 function audioUrl(jobId, relative) { return `/api/files/${jobId}/${relative.split('/').map(encodeURIComponent).join('/')}`; }
 function relativeAudio(job, path) {
   const normalized = String(path || '').replaceAll('\\', '/'); const marker = `/jobs/${job.id}/`;
@@ -687,39 +777,103 @@ function stemPlayers(job, result) {
     const relative = relativeAudio(job, result[key]);
     if (!relative) return '';
     const url = audioUrl(job.id, relative);
-    return `<div class="stem-player"><b>${label}</b><audio controls preload="none" aria-label="${label}试听" src="${url}"></audio><a class="ghost compact" href="${url}" download>下载${label}</a></div>`;
+    return `<div class="stem-player"><b>${label}</b><audio controls preload="none" aria-label="${label}试听" src="${studioPreviewUrl(url)}"></audio><a class="ghost compact" href="${url}" download>下载${label}</a></div>`;
   }).join('');
   return players ? `<details class="stem-previews"><summary>单独试听人声与伴奏</summary>${players}</details>` : '';
 }
 
-function renderJob(job, target) {
-  const result = job.result || {}; const candidates = result.candidates || (result.audio ? [{seed: result.seed, audio: result.audio, audio_seconds: result.audio_seconds || result.audio_info?.duration_seconds, truncated: result.truncated}] : []);
-  if(job.kind==='transcribe'){
-    const files=[['abc','音频对齐 ABC'],['midi','原时间 MIDI'],['notation_abc','节拍整理 ABC']].map(([key,label])=>{const rel=relativeAudio(job,result[key==='abc'?'abc_path':key]);return rel?`<a class="ghost" href="${audioUrl(job.id,rel)}" download>${label}</a>`:'';}).join('');
-    target.innerHTML=`<article class="result-card"><b>扒谱完成 · 请对照原曲校对</b><p class="meta">${escapeHtml(result.timing?.mode==='audio-clock'?'已修正弱起补齐造成的位移，并按音频时间生成 ABC。原始 MIDI 保留识别时序。':'当前为节拍整理版；尚未完成音频时间对齐。')}</p>${(result.warnings||[]).map(w=>`<p class="meta">${escapeHtml(w)}</p>`).join('')}<div class="toolbar">${files}<button class="ghost" type="button" onclick="midiOpenTranscription('${job.id}')">在 MIDI 编辑器校对</button><button class="ghost" type="button" onclick="exportJob('${job.id}')">导出全部文件</button></div></article>`;return;
-  }
-  if (!candidates.length) { target.innerHTML = `<div class="result-card"><b>任务完成</b><pre class="meta">${escapeHtml(JSON.stringify(result, null, 2))}</pre></div>`; return; }
-  const partial = result.partial ? `<div class="result-card">已保留 ${result.completed_candidates}/${result.requested_candidates} 个${result.comparison ? '转换结果' : '版本'}。${result.failures?.length ? `未完成原因：${escapeHtml(publicErrorSummary(result.failures[0].error))}` : '其余结果正在制作中。'}</div>` : '';
-  target.innerHTML = partial + candidates.map((candidate, index) => {
-    const rel = relativeAudio(job, candidate.audio); const truncated = candidate.truncated && Object.values(candidate.truncated).some(Boolean);
-    const url = rel ? audioUrl(job.id, rel) : '';
-    const playerLabel = `${kindLabel(job.kind)}${candidates.length > 1 ? `版本 ${index + 1}` : '结果'}试听`;
-    const player = url ? `<audio controls preload="metadata" aria-label="${escapeHtml(playerLabel)}" src="${url}"></audio>` : '';
-    const duration = Number(candidate.audio_seconds || candidate.audio_info?.duration_seconds);
-    const midiVersion=result.midi_document_version?`MIDI v${Number(result.midi_document_version)}（生成时固定版本）`:'';
-    const actualSeed = candidate.seed ?? result.generated_result?.candidates?.[0]?.seed;
-    const details = [voiceDescription({...result,...candidate}), midiVersion, candidates.length > 1 ? `版本 ${index + 1}` : '', Number.isFinite(duration) && duration > 0 ? `${duration.toFixed(1)} 秒` : '', actualSeed != null ? `Seed ${escapeHtml(actualSeed)}` : '', `任务 ${escapeHtml(shortId(job.id))}`].filter(Boolean).join(' · ');
-    const download = url ? `<a class="ghost audio-download" href="${url}" download="YuE2-${job.id}-${index + 1}.flac">下载音频</a>` : '';
-    const remixFiles = job.kind === 'mulacover_remix' ? [['melody_midi','旋律 MIDI'],['chord_midi','和弦 MIDI'],['drum_midi','鼓组 MIDI']].map(([key,label]) => { const file = relativeAudio(job,result[key]); return file ? `<a class="ghost compact" href="${audioUrl(job.id,file)}" download>${label}</a>` : ''; }).join('') : '';
-    const remixVoice = job.kind === 'mulacover_remix' && rel ? `<button class="primary" type="button" onclick="sendJobAudioToCover('${job.id}','${rel}')">发送到音色转换</button>` : '';
-    const midiEdit=job.kind==='mulacover_remix'&&result.melody_midi?`<button class="ghost" type="button" onclick="midiOpenJobCondition('${job.id}')">编辑本次 MIDI 条件</button>`:rel?`<button class="ghost" type="button" onclick="midiOpenJobAudio('${job.id}','${rel}')">提取并编辑 MIDI</button>`:'';
-    return `<article class="result-card"><header><div><b>${escapeHtml(kindLabel(job.kind))}已完成 · 可试听</b><div class="meta">${details}</div></div><span class="badge">${truncated ? '已截断' : '完整'}</span></header>${player}<div class="toolbar">${download}${remixFiles}${remixVoice}${midiEdit}${TERMINAL.has(job.status) ? `<button class="ghost" onclick="exportJob('${job.id}')">导出全部文件</button>` : ''}</div>${stemPlayers(job,{...result,...candidate})}</article>`;
+function resultTakes(result){
+  if(Array.isArray(result.candidates)&&result.candidates.length)return result.candidates.map(c=>c||{});
+  return result.audio?[result]:[];
+}
+
+function resultFiles(job){
+  const result=job.result||{};
+  const fields=job.kind==='transcribe'?
+    [['abc_path',result.timing?.mode==='audio-clock'?'音频对齐 ABC':'旋律 ABC'],['midi','原时间 MIDI'],['notation_abc','节拍整理 ABC']]:
+    job.kind==='mulacover_remix'?[['melody_midi','旋律 MIDI'],['chord_midi','和弦 MIDI'],['drum_midi','鼓组 MIDI']]:[];
+  return fields.map(([key,label])=>{
+    const rel=relativeAudio(job,result[key]);
+    return rel?`<a class="ghost compact" href="${audioUrl(job.id,rel)}" download>${label}</a>`:'';
   }).join('');
 }
 
-async function exportJob(id) {
-  try { const data = await api('/api/export', {method: 'POST', headers: {'Content-Type': 'application/json'}, body: JSON.stringify({job_id: id})}); alert(`已导出到\n${data.destination}`); }
-  catch (error) { alert(error.message); }
+function partialMessage(job){
+  const result=job.result||{};
+  if(!result.partial||job.kind==='midi_extract')return '';
+  const done=result.completed_candidates??resultTakes(result).length;
+  const count=result.requested_candidates?`${done}/${result.requested_candidates}`:done;
+  const failure=result.failures?.[0],reason=failure?.error|| (typeof failure==='string'?failure:'');
+  const text=reason?`未完成原因：${publicErrorSummary(reason)}`:TERMINAL.has(job.status)?'其余版本未完成。':'其余版本正在制作中。';
+  return `部分完成 · 已保留 ${escapeHtml(count)} 个${result.comparison?'转换结果':'版本'}。${escapeHtml(text)}`;
+}
+
+function describeTake(job,candidate,index,count){
+  const result=job.result||{};
+  const rel=relativeAudio(job,candidate.audio);
+  const url=rel?audioUrl(job.id,rel):'';
+  const truncated=candidate.truncated===true||Object.values(candidate.truncated||{}).some(Boolean);
+  const duration=Number(candidate.audio_seconds||candidate.audio_info?.duration_seconds);
+  const version=Number.isInteger(candidate.index)&&candidate.index>0?candidate.index:index+1;
+  const multi=count>1||result.requested_candidates>1;
+  const seed=candidate.seed??result.generated_result?.candidates?.[0]?.seed;
+  const details=[multi?`版本 ${version}`:'',voiceDescription({...result,...candidate}),
+    result.midi_document_version?`MIDI v${Number(result.midi_document_version)}（生成时固定版本）`:'',
+    Number.isFinite(duration)&&duration>0?`${duration.toFixed(1)} 秒`:'',seed!=null?`Seed ${escapeHtml(seed)}`:''].filter(Boolean).join(' · ');
+  const name=escapeHtml(`${kindLabel(job.kind)}${multi?'版本 '+version:'结果'}`);
+  const download=url?`<a class="ghost compact audio-download" href="${url}" download aria-label="下载${name}音频">下载音频</a>`:'';
+  return {rel,url,name,details,truncated,download};
+}
+
+function historyMedia(job){
+  const result=job.result||{},takes=resultTakes(result);
+  const partial=partialMessage(job);
+  const rows=takes.map((take,i)=>{
+    const {url,name,details,truncated,download}=describeTake(job,take,i,takes.length);
+    const player=url?`<audio controls preload="none" aria-label="${name}试听" src="${studioPreviewUrl(url)}"></audio>`:'<p class="meta">音频路径不可用，请查看原任务文件。</p>';
+    const summary=[details,truncated?'已截断':''].filter(Boolean).join(' · ');
+    return `<div class="comparison-result">${summary?`<p class="meta">${summary}</p>`:''}${player}
+      ${download?`<div class="toolbar">${download}</div>`:''}${stemPlayers(job,take)}</div>`;
+  }).join('');
+  const stems=takes.includes(result)?'':stemPlayers(job,result);
+  return (partial?`<p class="meta">${partial}</p>`:'')+rows+stems;
+}
+
+function renderJob(job, target) {
+  const result=job.result||{},candidates=resultTakes(result);
+  if(job.kind==='transcribe'){
+    const files=resultFiles(job);
+    const edit=relativeAudio(job,result.midi)?`<button class="ghost" type="button" onclick="midiOpenTranscription('${job.id}')">在 MIDI 编辑器校对</button>`:'';
+    target.innerHTML=`<article class="result-card"><b>扒谱完成 · 请对照原曲校对</b><p class="meta">${escapeHtml(result.timing?.mode==='audio-clock'?'已修正弱起补齐造成的位移，并按音频时间生成 ABC。原始 MIDI 保留识别时序。':'当前为节拍整理版；尚未完成音频时间对齐。')}</p>${(result.warnings||[]).map(w=>`<p class="meta">${escapeHtml(w)}</p>`).join('')}<div class="toolbar">${files}${edit}<button class="ghost" type="button" onclick="exportJob('${job.id}',this)">导出全部文件</button></div></article>`;return;
+  }
+  if (!candidates.length) {target.innerHTML=`<div class="result-card"><b>任务完成</b><pre class="meta">${escapeHtml(JSON.stringify(result,null,2))}</pre></div>`;return;}
+  const partial=partialMessage(job);
+  target.innerHTML=(partial?`<div class="result-card">${partial}</div>`:'')+candidates.map((candidate,index)=>{
+    const {rel,url,name,details,truncated,download}=describeTake(job,candidate,index,candidates.length);
+    const player=url?`<audio controls preload="metadata" aria-label="${name}试听" src="${studioPreviewUrl(url)}"></audio>`:'<p class="meta">音频路径不可用，请查看原任务文件。</p>';
+    const fileAttr=`data-audio-relative="${escapeHtml(rel||'')}"`;
+    const remixVoice=job.kind==='mulacover_remix'&&rel?`<button class="primary" type="button" ${fileAttr} onclick="sendJobAudioToCover('${job.id}',this.dataset.audioRelative)">发送到音色转换</button>`:'';
+    const midiEdit=job.kind==='mulacover_remix'&&relativeAudio(job,result.melody_midi)?`<button class="ghost" type="button" onclick="midiOpenJobCondition('${job.id}')">编辑本次 MIDI 条件</button>`:rel?`<button class="ghost" type="button" ${fileAttr} onclick="midiOpenJobAudio('${job.id}',this.dataset.audioRelative)">提取并编辑 MIDI</button>`:'';
+    const info=[details,`任务 ${escapeHtml(shortId(job.id))}`].filter(Boolean).join(' · ');
+    const badge=!url?'音频不可用':truncated?'已截断':'完整';
+    return `<article class="result-card"><header><div><b>${escapeHtml(kindLabel(job.kind))}${url?' · 可试听':''}</b><div class="meta">${info}</div></div><span class="badge">${badge}</span></header>${player}<div class="toolbar">${download}${resultFiles(job)}${remixVoice}${midiEdit}${TERMINAL.has(job.status)?`<button class="ghost" onclick="exportJob('${job.id}',this)">导出全部文件</button>`:''}</div>${stemPlayers(job,{...result,...candidate})}</article>`;
+  }).join('');
+}
+
+const exportingJobs = new Set();
+async function exportJob(id,button) {
+  if(exportingJobs.has(id))return;
+  exportingJobs.add(id);
+  const label=button?.textContent;
+  if(button){button.disabled=true;button.textContent='正在导出…';}
+  try {
+    const data=await api('/api/export',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({job_id:id})});
+    await uiAlert(`已导出到\n${data.destination}`);
+  } catch (error) { await uiAlert(error.message); }
+  finally {
+    exportingJobs.delete(id);
+    if(button){button.disabled=false;button.textContent=label;}
+  }
 }
 window.exportJob = exportJob;
 
@@ -733,11 +887,26 @@ async function sendJobAudioToCover(jobId, relative) {
 }
 window.sendJobAudioToCover = sendJobAudioToCover;
 
+// Only the persistent player may continue when its source panel is hidden.
+function pauseStudioAudio(except=null) {
+  for (const audio of $$('audio')) if(audio!==except&&!audio.paused)audio.pause();
+}
+document.addEventListener('play',event=>{
+  const audio=event.target;
+  if(!(audio instanceof HTMLAudioElement)||audio.paused)return;
+  if(audio.closest('.panel:not(.active)')){audio.pause();return;}
+  pauseStudioAudio(audio);
+  document.dispatchEvent(new Event('studio-media-play'));
+},true);
+
 function activateTab(button, userInitiated = true) {
+  for(const audio of $$('.panel.active audio')){
+    if(audio.closest('.panel').id!==button.dataset.tab&&!audio.paused)audio.pause();
+  }
   savedValue('active-tab', button.dataset.tab);
   document.body.dataset.activeTab = button.dataset.tab;
   $('#model-settings').open = false;
-  if(userInitiated && button.closest('.studio-sidebar'))button.scrollIntoView({block:'nearest',inline:'center'});
+  if((userInitiated||matchMedia('(max-width:1024px)').matches) && button.closest('.studio-sidebar'))button.scrollIntoView({block:'nearest',inline:'center'});
   $$('.tab').forEach(item => { const active=item.dataset.tab===button.dataset.tab;item.classList.toggle('active',active);if(active)item.setAttribute('aria-current','page');else item.removeAttribute('aria-current'); });
   $$('#workspace-menu-dialog [data-go-tab]').forEach(item => { const active=item.dataset.goTab===button.dataset.tab;item.classList.toggle('active',active);if(active)item.setAttribute('aria-current','page');else item.removeAttribute('aria-current'); });
   $$('.panel').forEach(panel => panel.classList.toggle('active', panel.id === button.dataset.tab));
@@ -751,6 +920,19 @@ const allowedTabs = ['project', 'assets', 'training', 'create', 'plan', 'remix',
 const initialTab = allowedTabs.includes(restoredTab) ? restoredTab : document.body.dataset.activeTab;
 if ('scrollRestoration' in history) history.scrollRestoration = 'manual';
 activateTab($(`.tab[data-tab="${initialTab}"]`), false);
+// Resizing into the horizontal navigation should not move the workspace itself.
+const studioNav = $('.studio-sidebar');
+if (studioNav && 'ResizeObserver' in window) {
+  new ResizeObserver(() => {
+    if (!matchMedia('(max-width:1024px)').matches) return;
+    const active = studioNav.querySelector('.tab.active');
+    if (!active) return;
+    const tab = active.getBoundingClientRect(), nav = studioNav.getBoundingClientRect();
+    if (tab.left < nav.left || tab.right > nav.right) {
+      studioNav.scrollLeft += (tab.left + tab.right - nav.left - nav.right) / 2;
+    }
+  }).observe(studioNav);
+}
 requestAnimationFrame(() => window.scrollTo({top: 0, left: 0, behavior: 'auto'}));
 
 const workspaceMenuDialog = $('#workspace-menu-dialog');
@@ -783,6 +965,7 @@ $('#default-model-directory').onclick = async () => {
 
 $('#create-form').onsubmit = async event => {
   event.preventDefault(); $('#create-result').innerHTML = '';
+  if (window.aceStudio?.enabled('create')) return window.aceStudio.create('create');
   try { await submit('generate', formObject(event.target), $('#create-result'), $('#create-button')); }
   catch (error) { renderScopedFailure($('#create-result'),error); }
 };
@@ -811,16 +994,17 @@ document.addEventListener('invalid', event => {
   field.dataset.requiredMessageActive = 'true';
   field.setCustomValidity(message);
 }, true);
-for (const eventName of ['input', 'change']) document.addEventListener(eventName, event => {
-  const field = event.target;
+function clearFieldMessage(field) {
   if (field.dataset?.requiredMessageActive === 'true') {
     delete field.dataset.requiredMessageActive;
     field.setCustomValidity('');
   }
-}, true);
+}
+for (const eventName of ['input', 'change']) document.addEventListener(eventName, event => clearFieldMessage(event.target), true);
 
 $('#plan-form').onsubmit = async event => {
   event.preventDefault();
+  if (window.aceStudio?.enabled('plan')) return window.aceStudio.create('plan');
   const revision = window.assistantDraftRevision?.('plan');
   const projectScope=String(window.workbenchProjectId?.()||'');
   try {
@@ -830,13 +1014,14 @@ $('#plan-form').onsubmit = async event => {
     const apply = () => {
       planState = {...job.result, request, source: 'saved_exact'};
       $('#plan-abc').value = job.result.abc || ''; $('#plan-exact').disabled = false; $('#plan-exact').checked = true; $('#plan-abc').disabled = true;
+      showPlanAbcStatus('');
       $('#plan-badge').textContent = job.result.truncated ? '计划已截断' : '原始计划'; $('#plan-workbench').classList.remove('hidden');
       window.assistantDraftChanged?.('plan');
     };
     if (window.assistantDraftRevision?.('plan') === revision) apply();
     else {
       const notice = document.createElement('div'); notice.className = 'result-card'; notice.textContent = '计划已完成，当前草稿已有新编辑，因此没有覆盖。';
-      const button = document.createElement('button'); button.className = 'ghost'; button.textContent = '载入这份计划'; button.onclick = async () => { if (await uiConfirm('替换当前乐谱草稿？')) apply(); };
+      const button = document.createElement('button'); button.className = 'ghost'; button.textContent = '载入这份计划'; button.onclick = async () => { if (await uiConfirm('替换当前乐谱草稿？') && String(window.workbenchProjectId?.()||'')===projectScope) apply(); };
       notice.append(button); $('#plan-result').append(notice);
     }
   } catch (error) { renderScopedFailure($('#plan-result'),error,projectScope); }
@@ -862,16 +1047,26 @@ function showPlanAbcStatus(message, failed = false) {
 }
 async function validatePlanAbc() {
   const button = $('#validate-plan-abc');
+  if (button.disabled) return false;
   button.disabled = true;
+  const abc=$('#plan-abc').value, cot=$('#plan-form').elements.cot?.value||'full';
+  const project=String(window.workbenchProjectId?.()||''), revision=window.assistantDraftRevision?.('plan');
+  const current=()=>project===String(window.workbenchProjectId?.()||'') &&
+    abc===$('#plan-abc').value && cot===($('#plan-form').elements.cot?.value||'full') &&
+    revision===window.assistantDraftRevision?.('plan');
   showPlanAbcStatus('正在校验当前 ABC…');
   try {
-    await api('/api/assistant/validate-abc', {method: 'POST', headers: {'Content-Type': 'application/json'}, body: JSON.stringify({abc: $('#plan-abc').value, cot: formObject($('#plan-form')).cot})});
+    await api('/api/assistant/validate-abc', {method: 'POST', headers: {'Content-Type': 'application/json'}, body: JSON.stringify({abc, cot})});
+    if (!current()) return false;
     showPlanAbcStatus('校验通过：符合 YuE2 官方原生双声部子集。');
     return true;
   } catch (error) {
-    showPlanAbcStatus(error.message, true);
+    if (current()) showPlanAbcStatus(error.message, true);
     return false;
-  } finally { button.disabled = false; }
+  } finally {
+    if (!current() && $('#plan-abc-status').textContent==='正在校验当前 ABC…') showPlanAbcStatus('草稿已更改，请重新校验。');
+    button.disabled = false;
+  }
 }
 $('#validate-plan-abc').onclick = validatePlanAbc;
 $('#plan-abc').addEventListener('input', () => showPlanAbcStatus('ABC 已修改，请重新校验。'));
@@ -882,31 +1077,34 @@ window.importPlanAbc = (abc, badge = '外部导入谱 · 重新生成') => {
   $('#plan-abc').disabled = false;
   $('#plan-exact').checked = false;
   $('#plan-exact').disabled = true;
+  showPlanAbcStatus('');
   $('#plan-badge').textContent = badge;
   $('#plan-workbench').classList.remove('hidden');
   window.assistantDraftChanged?.('plan');
 };
 $('#render-plan').onclick = async () => {
+  if (window.aceStudio?.enabled('plan')) {
+    const select=$('#ace-plan-tools [data-ace=engine]');
+    select.value='yue';select.dispatchEvent(new Event('change',{bubbles:true}));
+    $('#ace-plan-tools').scrollIntoView({block:'start'});return;
+  }
   if (!planState) return;
   const projectScope=String(window.workbenchProjectId?.()||'');
-  if (planState.source === 'imported_abc') {
-    try {
-      const request = {...formObject($('#plan-form')), abc: $('#plan-abc').value, candidates: 1};
+  const imported = planState.source === 'imported_abc', exact = !imported && $('#plan-exact').checked;
+  const request = imported ? {} : {plan_dir: planState.plan_dir, exact, backend: 'torch-eager'};
+  try {
+    if (!exact) {
+      const form = $('#plan-form');
+      if (!form.reportValidity()) return;
       if (!await validatePlanAbc()) return;
-      await submit('generate', request, $('#plan-result'), $('#render-plan'), projectScope);
-    } catch (error) { renderScopedFailure($('#plan-result'),error,projectScope); }
-    return;
-  }
-  const exact = $('#plan-exact').checked; const request = {plan_dir: planState.plan_dir, exact, backend: 'torch-eager'};
-  if (!exact) {
-    if (!await validatePlanAbc()) return;
-    Object.assign(request, planState.request, {abc: $('#plan-abc').value, candidates: 1});
-  }
-  try { await submit('render_plan', request, $('#plan-result'), $('#render-plan'), projectScope); }
-  catch (error) { renderScopedFailure($('#plan-result'),error,projectScope); }
+      Object.assign(request, formObject(form), {abc: $('#plan-abc').value, candidates: 1});
+    }
+    await submit(imported ? 'generate' : 'render_plan', request, $('#plan-result'), $('#render-plan'), projectScope);
+  } catch (error) { renderScopedFailure($('#plan-result'),error,projectScope); }
 };
 $('#download-abc').onclick = () => { const blob = new Blob([$('#plan-abc').value], {type: 'text/plain;charset=utf-8'}); const anchor = document.createElement('a'); anchor.href = URL.createObjectURL(blob); anchor.download = 'score.abc'; anchor.click(); URL.revokeObjectURL(anchor.href); };
 
+let coverInputRevision = 0;
 function bindUploadPreview(inputSelector, dropSelector, previewSelector, buttonSelector) {
   const input = $(inputSelector), drop = $(dropSelector), preview = $(previewSelector);
   const audio = preview.querySelector('audio'), status = preview.querySelector('[data-preview-status]');
@@ -923,7 +1121,9 @@ function bindUploadPreview(inputSelector, dropSelector, previewSelector, buttonS
     release();
     const file = input.files[0], local = localInputReference(input), button = $(buttonSelector);
     const present = Boolean(file || local), name = file?.name || input.dataset.localName;
-    button.disabled = !present || Boolean(button.dataset.jobId);
+    coverInputRevision++;
+    if (button.id==='transcribe-button') button.disabled = !present || Boolean(button.dataset.jobId || button.dataset.submitting);
+    refreshCoverAction();
     drop.querySelector('b').textContent = present ? name : defaultName;
     preview.classList.toggle('hidden', !present);
     status.textContent = local ? '来自本地资产库或任务结果；提交时由服务端直接引用，不占用浏览器内存。' : defaultStatus;
@@ -932,16 +1132,13 @@ function bindUploadPreview(inputSelector, dropSelector, previewSelector, buttonS
       audio.src = objectUrl;
       audio.load();
     } else if (local && input.dataset.localPreview) {
-      audio.src = input.dataset.localPreview;
+      audio.src = studioPreviewUrl(input.dataset.localPreview);
       audio.load();
     } else { audio.removeAttribute('src'); audio.load(); }
   };
   input.onchange = () => { clearLocalInputReference(input); render(); };
   input.addEventListener('local-source-change', render);
   preview.querySelector('[data-replace]').onclick = () => input.click();
-  audio.addEventListener('play', () => {
-    $$('.upload-preview audio').forEach(other => { if (other !== audio) other.pause(); });
-  });
   audio.addEventListener('error', () => {
     if (objectUrl && audio.error) status.textContent = '浏览器无法试听此文件，可换用 WAV、MP3 或 FLAC；仍可尝试上传处理。';
   });
@@ -955,82 +1152,12 @@ function updateMessage(message, state = '') {
   $('#update-status').textContent = message;
 }
 
-async function checkUpdate({quiet = false} = {}) {
-  if (updateInstalling) return;
-  const button = $('#update-button');
-  button.disabled = true;
-  if (!quiet) updateMessage('正在连接 GitHub 检查新版…');
-  try {
-    const result = await api('/api/update/check');
-    availableUpdate = result.update_available ? result : null;
-    if (availableUpdate) {
-      button.textContent = `更新到 v${result.latest_version}`;
-      updateMessage(`当前 v${result.current_version} · 新版已发布`, 'available');
-    } else {
-      button.textContent = '检查更新';
-      updateMessage(`当前 v${result.current_version} · 已是最新版本`);
-    }
-  } catch (error) {
-    availableUpdate = null;
-    button.textContent = '重新检查';
-    updateMessage(`自动检查失败 · ${error.message}`);
-  } finally {
-    button.disabled = false;
-  }
-}
-
-async function waitForUpdatedService(version) {
-  const deadline = Date.now() + 60 * 60 * 1000;
-  while (Date.now() < deadline) {
-    await new Promise(resolve => setTimeout(resolve, 900));
-    try {
-      const health = await api('/api/health');
-      const status = await api('/api/update/status');
-      if (status.state === 'error') throw new Error(status.message || '更新失败');
-      if (health.version === version && status.state === 'complete') {
-        updateMessage(`已更新到 v${version}，正在刷新页面`, 'installing');
-        setTimeout(() => location.reload(), 700);
-        return;
-      }
-      if (status.message) updateMessage(status.message, 'installing');
-      if (status.state === 'complete' && health.version !== version) {
-        throw new Error(`服务版本仍为 v${health.version}`);
-      }
-    } catch (error) {
-      if (!String(error.message).includes('Failed to fetch') && !String(error.message).includes('服务连接')) {
-        throw error;
-      }
-      updateMessage(`正在安装 v${version} 并重启本地服务…`, 'installing');
-    }
-  }
-  throw new Error('更新尚未完成，请查看已打开的升级进度页或 logs/update.stdout.log；请勿重复启动安装');
-}
-
-async function installUpdate() {
-  if (!availableUpdate) return checkUpdate();
-  if (!await uiConfirm(`更新会替换程序代码并保留模型、作品和设置。现有代码会先备份到 logs/backups，失败时自动恢复。\n\n确定更新到 v${availableUpdate.latest_version}？`, '安装更新', `更新到 v${availableUpdate.latest_version}`)) return;
-  const button = $('#update-button');
-  updateInstalling = true;
-  button.disabled = true;
-  button.textContent = '正在下载…';
-  updateMessage(`正在下载并校验 v${availableUpdate.latest_version}…`, 'installing');
-  try {
-    const result = await api('/api/update/install', {method: 'POST', headers: {'Content-Type': 'application/json'}, body: '{}'});
-    button.textContent = '正在重启…';
-    await waitForUpdatedService(result.target_version);
-  } catch (error) {
-    updateInstalling = false;
-    button.disabled = false;
-    button.textContent = '重新检查';
-    availableUpdate = null;
-    updateMessage(`更新没有完成 · ${error.message}`);
-  }
-}
 bindUploadPreview('#cover-file', '#drop-zone', '#cover-preview', '#transcribe-button');
 function setCoverMode(mode) {
   const direct = mode === 'direct';
   $('#cover-mode').value = direct ? 'direct' : 'generate';
   $('#transcribe-button').classList.toggle('hidden', direct);
+  $('#ace-cover-tools').classList.toggle('hidden', direct);
   $('#cover-generation-fields').classList.toggle('hidden', direct);
   $('#cover-regenerate-choice').classList.toggle('hidden', direct);
   $('#cover .creation-options').style.gridTemplateColumns = direct ? '1fr' : '';
@@ -1039,29 +1166,31 @@ function setCoverMode(mode) {
   $('#cover-voice-hint').textContent = direct ? '为上方上传歌曲的人声转换音色，保留原伴奏。' : '先生成歌曲，再分离人声并转换音色，最后与伴奏重新混音。';
   const button = $('#generate-reference-cover');
   button.dataset.idleLabel = direct ? '转换上传歌曲的音色' : '生成参考音色翻唱';
-  if (!button.dataset.jobId) restoreButton(button);
+  coverInputRevision++;
+  refreshCoverAction();
   savedValue('cover-mode', $('#cover-mode').value);
 }
 window.setCoverMode = setCoverMode;
 $('#cover-mode').onchange = () => { setCoverMode($('#cover-mode').value); window.assistantDraftChanged?.('cover'); };
 setCoverMode(savedValue('cover-mode') || 'generate');
-$('#cover-file').addEventListener('change', () => {
-  if (!$('#generate-reference-cover').dataset.jobId) restoreButton($('#generate-reference-cover'));
-});
+$('#voice-backend').addEventListener('change',()=>{coverInputRevision++;});
+$('#ace-cover-tools').addEventListener('change',event=>{if(event.target.id==='ace-transcription')coverInputRevision++;});
 $('#transcribe-button').onclick = async () => {
   const input = $('#cover-file'); if (!inputHasSource(input)) return; const button = $('#transcribe-button');
-  const revision = window.assistantDraftRevision?.('cover');
+  const revision = window.assistantDraftRevision?.('cover'), inputRevision = coverInputRevision;
   const projectScope=String(window.workbenchProjectId?.()||'');
   try {
     setSubmitting(button); button.textContent = localInputReference(input) ? '正在读取本地素材…' : '正在上传…';
     const sourcePath = await inputSourceValue(input);
-    const job = await submit('transcribe', {source_path: sourcePath, melody_only: true, dtype: 'bf16', preset: 'default'}, null, button, projectScope);
+    if(String(window.workbenchProjectId?.()||'')!==projectScope){restoreButton(button);return;}
+    if(inputRevision!==coverInputRevision)throw new Error('原曲或转谱方式已更改，请重新提交。');
+    const job = await submit($('#ace-transcription')?.value === 'ace' ? 'ace_transcribe' : 'transcribe', {source_path: sourcePath, melody_only: true, dtype: 'bf16', preset: 'default'}, null, button, projectScope);
     if(String(window.workbenchProjectId?.()||'')!==projectScope)return;
-    if (window.assistantDraftRevision?.('cover') === revision) {
-      $('#cover-abc').value = job.result.abc || ''; $('#cover-review').classList.remove('hidden'); window.assistantDraftChanged?.('cover');
+    if (coverInputRevision===inputRevision && window.assistantDraftRevision?.('cover') === revision) {
+      window.aceStudio?.transcribed(job); $('#cover-abc').value = job.result.abc || ''; $('#cover-review').classList.remove('hidden'); window.assistantDraftChanged?.('cover');
     } else {
       const notice = document.createElement('div'); notice.className = 'result-card'; notice.textContent = '转谱已完成，当前草稿已有新编辑，因此没有覆盖。';
-      const apply = document.createElement('button'); apply.className = 'ghost'; apply.textContent = '载入转谱结果'; apply.onclick = async () => { if (await uiConfirm('替换当前旋律 ABC？')) { $('#cover-abc').value = job.result.abc || ''; $('#cover-review').classList.remove('hidden'); window.assistantDraftChanged?.('cover'); } };
+      const apply = document.createElement('button'); apply.className = 'ghost'; apply.textContent = '载入转谱结果'; apply.onclick = async () => { if (await uiConfirm('替换当前旋律 ABC？') && String(window.workbenchProjectId?.()||'')===projectScope) { window.aceStudio?.transcribed(job); $('#cover-abc').value = job.result.abc || ''; $('#cover-review').classList.remove('hidden'); window.assistantDraftChanged?.('cover'); } };
       notice.append(apply); $('#cover-result').append(notice);
     }
   } catch (error) { restoreButton(button);renderScopedFailure($('#cover-result'),error,projectScope); }
@@ -1077,9 +1206,30 @@ $('#generate-cover').onclick = async () => {
 };
 
 bindUploadPreview('#reference-file', '#reference-drop-zone', '#reference-preview', '#generate-reference-cover');
-$('#reference-file').addEventListener('change', () => {
-  if (!$('#generate-reference-cover').dataset.jobId) restoreButton($('#generate-reference-cover'));
-});
+function readVoiceOptions(backend) {
+  const fields = {vocal_gain_db:'voice-gain', accompaniment_gain_db:'backing-gain'};
+  const settings = {backend};
+  if (backend !== 'rvc') {
+    Object.assign(fields,{diffusion_steps:'voice-steps',cfg_rate:'voice-cfg',semi_tone_shift:'voice-shift'});
+    settings.auto_f0_adjust=$('#voice-auto-f0').checked;
+  }
+  if (backend !== 'seed-vc') {
+    Object.assign(fields,{index_rate:'rvc-index-rate',protect:'rvc-protect',rvc_pitch_shift:'rvc-pitch-shift'});
+    settings.voice_id=$('#rvc-cover-model').value;
+    settings.speaker_id=Number($('#rvc-cover-speaker').value);
+  }
+  for(const [key,id] of Object.entries(fields)){
+    const input=$('#'+id);
+    if(!input.validity.valid) {
+      const details=input.closest('details');
+      if(details)details.open=true;
+      input.reportValidity();
+      return null;
+    }
+    settings[key]=Number(input.value);
+  }
+  return settings;
+}
 
 $('#generate-reference-cover').onclick = async () => {
   if ($('#generate-reference-cover').disabled) return;
@@ -1091,27 +1241,25 @@ $('#generate-reference-cover').onclick = async () => {
   const backend = $('#voice-backend').value;
   if (backend !== 'rvc' && !inputHasSource(referenceInput)) return alert('请先选择参考音色');
   if (backend !== 'seed-vc' && !$('#rvc-cover-model').value) return alert('请先到“我的音色 / 训练”创建或导入音色模型');
-  if (backend !== 'seed-vc' && !$('#rvc-pitch-shift').reportValidity()) return;
-  if (backend !== 'rvc' && !$('#voice-shift').reportValidity()) return;
+  const voice=readVoiceOptions(backend);
+  if (!voice) return;
   try { if (!direct) generationMemoryBudget(); } catch (error) { return alert(error.message); }
   const generate = {style: $('#cover-style').value, lyrics: $('#cover-lyrics').value, abc: $('#cover-abc').value, cot: 'melody', cfg_scale: 1, backend: 'torch-eager', candidates: 1, offload_ar: true, nar_query_chunk_size: 256, nar_attention: 'sdpa'};
   if (!direct && !generate.lyrics.trim()) return alert('请先填写并核对歌词');
   if (!direct && !generate.abc.trim()) return alert('请先转谱或导入有效的旋律 ABC');
   try { if (!direct) generate.seed = coverSeedValue(); } catch (error) { return alert(error.message); }
-  const button = $('#generate-reference-cover');
+  const button = $('#generate-reference-cover'), inputRevision = coverInputRevision;
+  const sourcesUnchanged = () => {
+    if (inputRevision !== coverInputRevision || String(window.workbenchProjectId?.()||'') !== projectScope ||
+        backend !== $('#voice-backend').value) throw new Error('原曲、参考音色或转换方式已更改，请确认后重新提交。');
+  };
   setSubmitting(button);
   try {
-    $('#cover-result').innerHTML = '';
-    const referencePath = backend !== 'rvc' ? await inputSourceValue(referenceInput) : null;
-    const voice = {backend, reference_path: referencePath,
-      voice_id: $('#rvc-cover-model').value, speaker_id: Number($('#rvc-cover-speaker').value),
-      index_rate: Number($('#rvc-index-rate').value), protect: Number($('#rvc-protect').value),
-      rvc_pitch_shift: Number($('#rvc-pitch-shift').value),
-      diffusion_steps: Number($('#voice-steps').value), cfg_rate: Number($('#voice-cfg').value),
-      semi_tone_shift: Number($('#voice-shift').value), auto_f0_adjust: $('#voice-auto-f0').checked,
-      vocal_gain_db: Number($('#voice-gain').value), accompaniment_gain_db: Number($('#backing-gain').value)};
+    if (backend !== 'rvc') voice.reference_path = await inputSourceValue(referenceInput);
+    sourcesUnchanged();
     if (direct) {
       const sourcePath = await inputSourceValue(sourceInput);
+      sourcesUnchanged();
       await submit('voice_convert', {...voice, source_path: sourcePath}, $('#cover-result'), button, projectScope);
     } else await submit('reference_cover', {generate, voice}, $('#cover-result'), button, projectScope);
   } catch (error) { restoreButton(button);renderScopedFailure($('#cover-result'),error,projectScope); }
@@ -1121,41 +1269,116 @@ function firstResultAudio(job) {
   return job.result?.audio || job.result?.candidates?.[0]?.audio;
 }
 
+function refreshHistoryProgress(jobs){
+  if(historyPending||!$('#history').classList.contains('active'))return;
+  const state=job=>[job.status,job.stage,job.resumed_by,job.ace_precision,job.result?.completed_candidates,
+    ...(job.ace_sessions||[]).map(s=>[s.session,s.status,!!s.frames].join('/'))].join('|');
+  for(const old of historyPageJobs){
+    const job=jobs.find(j=>j.id===old.id);
+    if(!job)continue;
+    if(state(old)!==state(job)){
+      // Requery with the actual filters and page offset when a job moves between states.
+      void loadHistory();
+      return;
+    }
+    if(old.kind.startsWith('ace_')&&!TERMINAL.has(old.status)){
+      const card=$('#history-list').querySelector(`[data-select-job="${old.id}"]`)?.closest('.history-card');
+      if(card)window.aceStudio?.updateLive(card,job);
+    }
+  }
+}
+
+function removeHistoryCard(card){
+  card.querySelectorAll('audio').forEach(a=>{historyAudioObserver?.unobserve(a);a.pause();});
+  card.remove();
+}
+
+function syncHistoryCards(jobs,markup,empty){
+  const list=$('#history-list');
+  const existing=new Map();
+  const ids=new Set(jobs.map(job=>job.id));
+  for(const card of [...list.children]){
+    const id=card.querySelector('[data-select-job]')?.dataset.selectJob;
+    if(!ids.has(id))removeHistoryCard(card);
+    else existing.set(id,card);
+  }
+  if(!jobs.length){list.innerHTML=empty;return;}
+  // Preserve media, keyboard focus and open log/track details on unaffected cards.
+  const template=document.createElement('template');
+  jobs.forEach((job,i)=>{
+    let card=existing.get(job.id);
+    if(!card||historyMarkup.get(card)!==markup[i]){
+      if(card)removeHistoryCard(card);
+      template.innerHTML=markup[i];
+      card=template.content.firstElementChild;
+      historyMarkup.set(card,markup[i]);
+      for(const audio of card.querySelectorAll('audio[preload="none"]'))historyAudioObserver?.observe(audio);
+    }
+    const at=list.children[i]||null;
+    if(card!==at){
+      if(card.isConnected&&list.moveBefore)list.moveBefore(card,at);
+      else list.insertBefore(card,at);
+    }
+    const input=card.querySelector('[data-select-job]');
+    if(!['complete','failed','cancelled'].includes(job.status))selectedHistoryJobs.delete(job.id);
+    input.checked=selectedHistoryJobs.has(job.id);
+  });
+}
+
+function resetHistoryList(error=null) {
+  historyPageJobs=[];historyTotal=0;selectedHistoryJobs.clear();
+  const list=$('#history-list');
+  [...list.children].forEach(removeHistoryCard);
+  $('#history-prev').disabled=$('#history-next').disabled=true;
+  $('#history-page-status').textContent=error?'读取失败':'正在读取…';
+  updateHistorySelection();
+  if(error){
+    list.innerHTML=`<p class="status-failed">${escapeHtml(error.message)}</p><button class="ghost compact" type="button">重新读取任务</button>`;
+    list.querySelector('button').onclick=loadHistory;
+  }
+}
+function changeHistoryFilter(delay=false) {
+  clearTimeout(historyQueryTimer);historyLoadRevision++;historyOffset=0;resetHistoryList();
+  if(delay)historyQueryTimer=setTimeout(loadHistory,250);
+  else loadHistory();
+}
 async function loadHistory() {
+  clearTimeout(historyQueryTimer);
   const revision=++historyLoadRevision;
+  historyPending=revision;
+  $('#history-prev').disabled=$('#history-next').disabled=true;
   try {
     const query=new URLSearchParams({limit:historyPageSize,offset:historyOffset});
     if($('#history-status').value)query.set('status',$('#history-status').value);if($('#history-kind').value)query.set('kind',$('#history-kind').value);if($('#history-project').value)query.set('project_id',$('#history-project').value);if($('#history-query').value.trim())query.set('q',$('#history-query').value.trim());
     const {jobs,total} = await api('/api/jobs?' + query);if(revision!==historyLoadRevision)return;historyTotal=total;historyPageJobs=jobs;if(historyOffset>0&&historyOffset>=total){historyOffset=Math.max(0,Math.floor((total-1)/historyPageSize)*historyPageSize);return loadHistory();}
     const historyHasFilters=Boolean($('#history-status').value||$('#history-kind').value||$('#history-project').value||$('#history-query').value.trim());
-    $('#history-list').innerHTML = jobs.map(job => {
-      const result = job.result || {}; const audio = relativeAudio(job, result.audio || result.candidates?.[0]?.audio);
+    const markup=jobs.map(job=>{
+      const result=job.result||{};
       const internalKinds=new Set(['assistant','doctor','yue2_training_assets','yue2_prepare','workbench_migrate','rvc_import','rvc_storage_move','midi_extract']);
       const canExport=(job.status === 'complete' || (TERMINAL.has(job.status) && result.comparison && result.candidates?.length)) && job.result && !internalKinds.has(job.kind);
       const jobName=`${kindLabel(job.kind)}任务 ${shortId(job.id)}`;
-      const exportButton = canExport ? `<button class="ghost" onclick="exportJob('${job.id}')" aria-label="${job.kind==='yue2_train'?'导出模型包':'导出'}：${escapeHtml(jobName)}">${job.kind==='yue2_train'?'导出模型包':'导出'}</button>` : '';
+      const exportButton = canExport ? `<button class="ghost" onclick="exportJob('${job.id}',this)" aria-label="${job.kind==='yue2_train'?'导出模型包':'导出'}：${escapeHtml(jobName)}">${job.kind==='yue2_train'?'导出模型包':'导出'}</button>` : '';
       const retryButton = (['failed', 'cancelled'].includes(job.status)||job.kind==='midi_extract'&&result.partial) && ['generate', 'reference_cover', 'voice_convert', 'render_plan', 'mulacover_remix', 'midi_extract', 'rvc_train', 'rvc_import', 'rvc_separate', 'rvc_storage_move'].includes(job.kind) ? `<button class="ghost compact" data-kind="${job.kind}" onclick="resumeJob('${job.id}', this)" aria-label="继续：${escapeHtml(jobName)}">${job.kind==='midi_extract'&&result.partial?'重新识别失败轨':job.resumable || ['rvc_train','rvc_storage_move'].includes(job.kind) ? '从已保存阶段继续' : '重新运行'}</button>` : '';
       const midiResult=job.kind==='midi_extract'&&result.midi_document_id?`<button class="ghost" type="button" onclick="midiOpenExtractionResult('${job.id}')">编辑 / 下载 MIDI</button>`:'';
       const partialMidi=job.kind==='midi_extract'&&result.partial?'<div class="history-error"><b>部分完成</b><span>成功识别的轨道已保存，失败轨道可重新识别。</span></div>':'';
       const logButtons = (job.kind === 'assistant' ? `<button class="ghost compact" onclick="openAssistantJob('${job.id}')" aria-label="查看或继续：${escapeHtml(jobName)}">查看 / 继续创作</button>` : '') + (job.status === 'failed' ? `<button class="ghost compact" onclick="toggleJobLog('${job.id}', this)" aria-label="查看日志：${escapeHtml(jobName)}">查看任务日志</button><button class="ghost compact" onclick="openDirectory('logs')">打开日志目录</button>` : '');
-      const comparison = result.comparison ? (result.candidates || []).map((candidate,index) => {
-        const rel = relativeAudio(job, candidate.audio);
-        const label=candidate.backend==='rvc'?'RVC 对比结果':candidate.backend==='seed-vc'?'Seed-VC 对比结果':`对比结果 ${index+1}`;
-        return `<div class="comparison-result"><p class="meta">${voiceDescription(candidate)}</p>${rel ? `<audio controls preload="none" aria-label="${label}试听" src="${audioUrl(job.id,rel)}"></audio><a class="ghost compact" href="${audioUrl(job.id,rel)}" download>下载音频</a>` : ''}${stemPlayers(job,candidate)}</div>`;
-      }).join('') : '';
+
       const errorDetail=String(job.error||'').trim(),errorSummary=publicErrorSummary(errorDetail);
       const errorBlock=errorDetail?`<div class="history-error"><b>任务未完成</b><span>${escapeHtml(errorSummary)}</span>${errorDetail!==errorSummary?`<details><summary>查看错误详情</summary><pre>${escapeHtml(errorDetail)}</pre></details>`:''}</div>`:'';
       const canClean=['complete','failed','cancelled'].includes(job.status);
-      const select=`<input type="checkbox" class="cleanup-select" data-select-job="${job.id}" aria-label="选择清理：${escapeHtml(jobName)}" ${selectedHistoryJobs.has(job.id)?'checked':''} ${canClean?'':'disabled'} title="${canClean?'可选择清理；执行前检查引用':'正在运行、排队或暂停的任务会保留'}">`;
+      const select=`<input type="checkbox" class="cleanup-select" data-select-job="${job.id}" aria-label="选择清理：${escapeHtml(jobName)}" ${canClean?'':'disabled'} title="${canClean?'可选择清理；执行前检查引用':'正在运行、排队或暂停的任务会保留'}">`;
       const clean=canClean?`<button class="ghost compact" type="button" data-clean-job="${job.id}" aria-label="清理：${escapeHtml(jobName)}">清理任务</button>`:'';
-      return `<article class="history-card"><header>${select}<div><b>${escapeHtml(kindLabel(job.kind))}</b><div class="meta">${escapeHtml(job.id)} · ${new Date(job.created_at * 1000).toLocaleString()} · ${escapeHtml(sourceLabel(job.source))}</div></div></header><b class="status-${job.status}">${escapeHtml(job.status === 'running' ? stageLabel(job.stage) : stageLabel(job.status))}</b>${errorBlock}${partialMidi}${!result.comparison && audio ? `<audio controls preload="none" aria-label="${escapeHtml(kindLabel(job.kind))}历史结果试听" src="${audioUrl(job.id, audio)}"></audio>` : ''}<p class="meta">${voiceDescription(result)}</p>${comparison || stemPlayers(job,result)}<div class="toolbar">${midiResult}${exportButton}${retryButton}${logButtons}${clean}</div><pre class="job-log hidden"></pre></article>`;
-    }).join('') || `<div class="empty-state"><i class="bi bi-clock-history"></i><b>还没有符合条件的任务</b><p>${historyHasFilters?'清除筛选可查看全部任务记录。':'完成的任务会显示在这里。'}</p>${historyHasFilters?'<button id="clear-history-filters" class="ghost compact" type="button">清除筛选</button>':''}</div>`;
-    const clearHistory=$('#clear-history-filters');if(clearHistory)clearHistory.onclick=()=>{$('#history-status').value='';$('#history-kind').value='';$('#history-project').value='';$('#history-query').value='';historyOffset=0;loadHistory();};
+      if(job.kind.startsWith('ace_') && window.aceStudio) return `<article class="history-card"><header>${select}<div><b>${escapeHtml(kindLabel(job.kind))} · ${job.resumed_by?'已续作':escapeHtml(stageLabel(job.status))}</b><div class="meta">${job.id} · ${escapeHtml(job.summary)}</div></div></header>${window.aceStudio.cards(job,true)}<div class="toolbar">${job.status==='failed'?'<button class="ghost compact" onclick="openDirectory(\'logs\')">打开日志目录</button>':''}${clean}</div></article>`;
+      return `<article class="history-card"><header>${select}<div><b>${escapeHtml(kindLabel(job.kind))}</b><div class="meta">${escapeHtml(job.id)} · ${new Date(job.created_at * 1000).toLocaleString()} · ${escapeHtml(sourceLabel(job.source))}</div>${job.summary?`<div class="meta">${escapeHtml(job.summary)}</div>`:''}</div></header><b class="status-${job.status}">${escapeHtml(job.status === 'running' ? stageLabel(job.stage) : stageLabel(job.status))}</b>${errorBlock}${partialMidi}${historyMedia(job)}<div class="toolbar">${resultFiles(job)}${midiResult}${exportButton}${retryButton}${logButtons}${clean}</div><pre class="job-log hidden"></pre></article>`;
+    });
+    syncHistoryCards(jobs,markup, `<div class="empty-state"><i class="bi bi-clock-history"></i><b>还没有符合条件的任务</b><p>${historyHasFilters?'清除筛选可查看全部任务记录。':'完成的任务会显示在这里。'}</p>${historyHasFilters?'<button id="clear-history-filters" class="ghost compact" type="button">清除筛选</button>':''}</div>`);
+    const clearHistory=$('#clear-history-filters');if(clearHistory)clearHistory.onclick=()=>{$('#history-status').value='';$('#history-kind').value='';$('#history-project').value='';$('#history-query').value='';changeHistoryFilter();};
     $$('[data-select-job]').forEach(input=>input.onchange=()=>{if(input.checked&&selectedHistoryJobs.size>=500){input.checked=false;$('#history-cleanup-status').textContent='每次最多选择 500 项任务。';return;}input.checked?selectedHistoryJobs.add(input.dataset.selectJob):selectedHistoryJobs.delete(input.dataset.selectJob);updateHistorySelection();});
     $$('[data-clean-job]').forEach(button=>button.onclick=()=>cleanupJobs({ids:[button.dataset.cleanJob]}));
     updateHistorySelection();
     const page=Math.floor(historyOffset/historyPageSize)+1,pages=Math.max(1,Math.ceil(historyTotal/historyPageSize));$('#history-page-status').textContent=`第 ${page} / ${pages} 页 · ${historyTotal} 项`;$('#history-prev').disabled=historyOffset<=0;$('#history-next').disabled=historyOffset+historyPageSize>=historyTotal;
-  } catch (error) { if(revision===historyLoadRevision)$('#history-list').innerHTML = `<p class="status-failed">${escapeHtml(error.message)}</p>`; }
+  } catch (error) { if(revision===historyLoadRevision)resetHistoryList(error); }
+  finally{if(historyPending===revision)historyPending=0;}
 }
 
 function updateHistorySelection() {
@@ -1166,7 +1389,9 @@ function updateHistorySelection() {
   $('#history-select-page').indeterminate=selected>0&&selected<eligible.length;
   $('#history-select-page').disabled=jobCleanupBusy||!eligible.length;
   $('#cleanup-selected-jobs').disabled=jobCleanupBusy||!selectedHistoryJobs.size;
-  $('#cleanup-failed-jobs').disabled=jobCleanupBusy;
+  const status=$('#history-status').value,cleanup=$('#cleanup-failed-jobs');
+  cleanup.textContent=status==='failed'?'清理失败任务':status==='cancelled'?'清理已取消任务':'清理失败 / 取消任务';
+  cleanup.disabled=jobCleanupBusy||!historyTotal||!['','failed','cancelled'].includes(status);
   $$('[data-select-job]').forEach(input=>input.disabled=jobCleanupBusy||!eligible.includes(input.dataset.selectJob));
   $$('[data-clean-job]').forEach(button=>button.disabled=jobCleanupBusy);
 }
@@ -1192,7 +1417,7 @@ async function cleanupJobs(data) {
 $('#history-select-page').onchange=event=>{historyPageJobs.filter(job=>['complete','failed','cancelled'].includes(job.status)).forEach(job=>{if(event.target.checked&&selectedHistoryJobs.size<500)selectedHistoryJobs.add(job.id);else if(!event.target.checked)selectedHistoryJobs.delete(job.id);});$$('[data-select-job]').forEach(input=>input.checked=selectedHistoryJobs.has(input.dataset.selectJob));updateHistorySelection();};
 $('#history-clear-selection').onclick=()=>{selectedHistoryJobs.clear();$$('[data-select-job]').forEach(input=>input.checked=false);updateHistorySelection();};
 $('#cleanup-selected-jobs').onclick=()=>cleanupJobs({ids:[...selectedHistoryJobs]});
-$('#cleanup-failed-jobs').onclick=()=>cleanupJobs({mode:'failed_cancelled',filters:{kind:$('#history-kind').value,project_id:$('#history-project').value,query:$('#history-query').value.trim()}});
+$('#cleanup-failed-jobs').onclick=()=>cleanupJobs({mode:'failed_cancelled',filters:{status:$('#history-status').value,kind:$('#history-kind').value,project_id:$('#history-project').value,query:$('#history-query').value.trim()}});
 
 async function loadRetention() {
   try {
@@ -1242,20 +1467,28 @@ async function clearMemory() {
   finally { if (button) { button.disabled = false; button.textContent = '清理显存（不删文件）'; } await loadMemoryStatus(); }
 }
 
+const cancellationPending = new Set();
 async function cancelJob(id, button = null, force = false) {
-  if (!id) return;
+  if (!id || cancellationPending.has(id)) return;
+  const previous = button?.textContent;
+  cancellationPending.add(id);
   if (button) { button.disabled = true; button.textContent = '正在取消…'; }
-  try { await api(`/api/jobs/${id}/cancel`, {method: 'POST', headers: {'Content-Type': 'application/json'}, body: JSON.stringify({force})}); await refreshWorkspace(); }
-  catch (error) { if (button) button.disabled = false; alert(error.message); }
+  try {
+    await api(`/api/jobs/${id}/cancel`, {method: 'POST', headers: {'Content-Type': 'application/json'}, body: JSON.stringify({force})});
+  } catch (error) {
+    if (button) { button.disabled = false; button.textContent = previous; }
+    alert(error.message);
+  } finally {
+    cancellationPending.delete(id);
+    await refreshWorkspace();
+  }
 }
 window.cancelJob = cancelJob;
 
 $('#cancel-active').onclick = () => cancelJob(currentJobId);
 $('#refresh-history').onclick = () => { loadHistory(); loadRetention(); };
-$('#history-status').onchange=()=>{historyOffset=0;loadHistory();};
-$('#history-kind').onchange=()=>{historyOffset=0;loadHistory();};
-$('#history-project').onchange=()=>{historyOffset=0;loadHistory();};
-let historyQueryTimer;$('#history-query').oninput=()=>{clearTimeout(historyQueryTimer);historyOffset=0;historyQueryTimer=setTimeout(loadHistory,250);};
+for(const id of ['history-status','history-kind','history-project'])$('#'+id).onchange=()=>changeHistoryFilter();
+$('#history-query').oninput=()=>changeHistoryFilter(true);
 $('#history-prev').onclick=()=>{historyOffset=Math.max(0,historyOffset-historyPageSize);loadHistory();};
 $('#history-next').onclick=()=>{if(historyOffset+historyPageSize<historyTotal){historyOffset+=historyPageSize;loadHistory();}};
 $('#cleanup-storage').onclick = cleanupStorage;
@@ -1265,9 +1498,11 @@ $('#doctor-button').onclick = async () => {
   try { const job = await submit('doctor', {verify_hashes: true}, null, button); action.dataset.result = `自检通过 · ${job.result.gpu} · ${job.result.accelerator}`; }
   catch (error) { action.dataset.result = `自检未通过 · ${error.message}`; }
 };
-$('#update-button').onclick = () => availableUpdate ? installUpdate() : checkUpdate();
+
 
 refreshWorkspace(); loadModelSettings(); loadHistory(); loadRetention(); loadMemoryStatus();
-setTimeout(() => checkUpdate({quiet: true}), 500);
+$('#update-status').textContent='T8 音乐工作室 · 本地版';
+$('#update-button').textContent='版本信息';
+$('#update-button').onclick=async()=>{const health=await api('/api/health');updateMessage('T8 音乐工作室 v'+health.version+' · 使用本地整合包升级');};
 setInterval(refreshWorkspace, 1200);
 setInterval(loadMemoryStatus, 5000);

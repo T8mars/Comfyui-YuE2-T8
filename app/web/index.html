@@ -4,17 +4,18 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <link rel="icon" href="/static/favicon.ico" sizes="any">
-  <title>YuE2 本地音乐工作室</title>
+  <title>T8 音乐工作室 · YuE2 / ACE Flash</title>
   <link rel="stylesheet" href="/static/vendor/bootstrap-icons.css">
   <link rel="stylesheet" href="/static/style.css">
   <link rel="stylesheet" href="/static/assistant.css">
   <link rel="stylesheet" href="/static/workbench.css">
   <link rel="stylesheet" href="/static/midi_editor.css">
+  <link rel="stylesheet" href="/static/ace.css">
 </head>
 <body data-active-tab="project">
   <a class="skip-link" href="#main-content">跳到主要内容</a>
   <aside class="studio-sidebar" aria-label="音乐工作台导航">
-    <div class="studio-brand"><span class="brand-mark"><i class="bi bi-soundwave"></i></span><span><b>YuE2 Studio</b><small>本地音乐工作台</small></span></div>
+    <div class="studio-brand"><span class="brand-mark"><i class="bi bi-soundwave"></i></span><span><b>T8 音乐工作室</b><small>YuE2 · ACE Flash</small></span></div>
     <div class="sidebar-project"><small>当前项目</small><button id="sidebar-project-button" type="button"><span id="sidebar-project-name">未选择项目</span><i class="bi bi-chevron-expand"></i></button></div>
     <div class="sidebar-group"><small>工作台</small>
       <button class="tab active" data-tab="project"><i class="bi bi-grid-1x2"></i>歌曲项目</button>
@@ -56,11 +57,11 @@
   </dialog>
   <header>
     <div>
-      <p class="eyebrow">YUЕ2 · LOCAL MUSIC STUDIO</p>
-      <h1>把旋律写清楚，再让声音发生。</h1>
+      <p class="eyebrow">T8 MUSIC STUDIO</p>
+      <h1>T8 音乐工作室</h1>
       <button id="header-project-button" class="header-project-context" type="button"><i class="bi bi-folder2-open"></i><span>当前项目</span><b id="header-project-name">未选择项目</b><i class="bi bi-chevron-right"></i></button>
       <button id="mobile-header-details" class="mobile-header-details ghost compact" type="button" aria-expanded="false"><i class="bi bi-info-circle"></i>链接与维护</button>
-      <p class="lead">音乐生成在本机 GPU 上完成；AI 创作助手可选择 API 或本地模型。</p>
+      <p class="lead">用 YuE2 或 ACE Flash 在本机创作，从第一段旋律到成品。</p>
       <div class="project-meta" aria-label="项目与作者链接">
         <a class="creator-credit" href="https://space.bilibili.com/385085361" target="_blank" rel="noreferrer">制作者 By B站UP主：T8star-Aix</a>
         <span class="project-links">
@@ -86,7 +87,7 @@
       <div class="header-actions">
         <div class="doctor-action"><button id="doctor-button" class="ghost" type="button">重新进行完整自检</button><small>环境正常时通常无需运行</small></div>
         <div class="update-action">
-          <button id="update-button" class="ghost compact" type="button">检查更新</button>
+          <button id="update-button" class="ghost compact" type="button">版本信息</button>
           <small id="update-status" aria-live="polite">正在读取当前版本…</small>
         </div>
       </div>
@@ -115,6 +116,7 @@
         <span><b>模型位置与安装说明</b><small id="model-path-summary">正在读取当前模型目录…</small></span>
         <span class="settings-action">查看 / 更改</span>
       </summary>
+      <div id="ace-settings"></div>
       <div class="model-settings-body">
         <div class="model-settings-copy">
           <h3>模型文件夹</h3>
@@ -191,12 +193,13 @@
           <section id="training-model-library" class="result-card training-model-library"><div class="canvas-head"><div><small>模型管理</small><h3>训练完成的歌曲风格模型</h3></div><span id="training-model-count" class="badge">0 个</span></div><p class="meta">每页显示 3 个模型，可直接用于歌曲创作、下载备份或打开本地文件夹。</p><div id="training-model-manager" class="training-model-manager" aria-live="polite"></div><nav class="asset-pagination" aria-label="训练模型分页"><button id="training-model-prev" class="ghost compact" type="button">上一页</button><span id="training-model-page-status" class="meta">第 1 / 1 页</span><button id="training-model-next" class="ghost compact" type="button">下一页</button></nav></section>
           <div id="training-result" class="results" aria-live="polite"></div>
         </section>
-        <aside class="training-inspector"><h3>模型与使用</h3><form id="training-form" novalidate><label>训练名称<input name="title" value="我的歌曲风格" maxlength="160"></label><label>公共曲风<textarea name="style" rows="3" dir="ltr" placeholder="必填，例如：warm jazz, Rhodes piano, tight drums"></textarea></label><label>公共歌词（备用，可选）<textarea name="lyrics" rows="5" dir="ltr" placeholder="推荐在左侧为每首歌分别粘贴；这里只作为未单独填写歌曲的备用歌词"></textarea></label><label>训练方案<select id="training-preset"><option value="quick" selected>快速试训 · 200 步</option><option value="standard">标准 · 800 步</option><option value="quality">较长试训 · 1600 步</option><option value="custom">自定义</option></select></label><details><summary>高级训练参数</summary><label>LoRA 容量等级（rank）<select name="rank"><option selected>8</option><option>16</option><option>32</option><option>64</option></select></label><label>训练步数<input name="steps" type="number" min="1" max="100000" value="200"></label><label>梯度累积<input name="gradient_accumulation" type="number" min="1" max="32" value="1"></label><label>学习率<input name="learning_rate" type="number" min="0.000001" max="0.01" step="0.000001" value="0.00015"></label></details><label>歌曲风格强度<input id="training-style-scale" type="range" min="0" max="2" step="0.05" value="1"><output id="training-style-scale-value">1.00</output></label><label class="check rights-check"><input name="rights_confirmed" type="checkbox">我确认有权使用所选音乐进行模型训练</label><p class="meta">每首含人声歌曲应选择对应歌词；纯器乐必须逐首标记。配套第 4 版声学模型会自动关联；步数更多不代表效果一定更好，请以验证集和固定试听为准。</p><p id="training-form-status" class="training-form-status meta" role="status">填写公共曲风、逐首歌词并划分训练集与验证集后，再创建快照。</p><button id="create-training-run" class="primary full" type="submit">创建快照并预处理</button><button id="start-training" class="primary full" type="button" disabled>开始训练</button></form></aside>
+        <aside class="training-inspector"><h3>模型与使用</h3><form id="training-form" novalidate><p id="training-draft-warning" class="meta hidden" role="alert">本地存储空间不足或不可用。本页训练设置仅暂存于当前窗口，刷新前请备份。</p><label>训练名称<input name="title" value="我的歌曲风格" maxlength="160"></label><label>公共曲风<textarea name="style" rows="3" dir="ltr" placeholder="必填，例如：warm jazz, Rhodes piano, tight drums"></textarea></label><label>公共歌词（备用，可选）<textarea name="lyrics" rows="5" dir="ltr" placeholder="推荐在左侧为每首歌分别粘贴；这里只作为未单独填写歌曲的备用歌词"></textarea></label><label>训练方案<select id="training-preset"><option value="quick" selected>快速试训 · 200 步</option><option value="standard">标准 · 800 步</option><option value="quality">较长试训 · 1600 步</option><option value="custom">自定义</option></select></label><details><summary>高级训练参数</summary><label>LoRA 容量等级（rank）<select name="rank"><option selected>8</option><option>16</option><option>32</option><option>64</option></select></label><label>训练步数<input name="steps" required type="number" min="1" max="100000" value="200"></label><label>梯度累积<input name="gradient_accumulation" required type="number" min="1" max="32" value="1"></label><label>学习率<input name="learning_rate" required type="number" min="0.0000001" max="0.01" step="any" value="0.00015"></label></details><label>歌曲风格强度<input id="training-style-scale" type="range" min="0" max="2" step="0.05" value="1"><output id="training-style-scale-value">1.00</output></label><label class="check rights-check"><input name="rights_confirmed" type="checkbox">我确认有权使用所选音乐进行模型训练</label><p class="meta">每首含人声歌曲应选择对应歌词；纯器乐必须逐首标记。配套第 4 版声学模型会自动关联；步数更多不代表效果一定更好，请以验证集和固定试听为准。</p><p id="training-form-status" class="training-form-status meta" role="status">填写公共曲风、逐首歌词并划分训练集与验证集后，再创建快照。</p><button id="create-training-run" class="primary full" type="submit">创建快照并预处理</button><button id="start-training" class="primary full" type="button" disabled>开始训练</button></form></aside>
       </div>
     </section>
 
     <section id="create" class="panel">
-      <div class="section-title"><div><span>01</span><h2>从歌词生成完整歌曲</h2></div><p>默认先规划旋律与和弦，再合成 48 kHz 双声道音频。</p></div>
+      <div class="section-title"><div><span>01</span><h2>从歌词生成完整歌曲</h2></div><p>选择生成引擎，同一份歌词和曲风可以分别试听不同版本。</p></div>
+      <div id="ace-create-tools"></div>
       <div id="create-result" class="results" aria-live="polite"></div>
       <form id="create-form" class="grid-form">
         <label class="wide">风格提示<textarea name="style" rows="3" required>Mandarin pop, warm female vocal, piano, strings, emotional chorus, 92 BPM</textarea></label>
@@ -220,7 +223,7 @@
         <label>歌曲风格强度<input name="style_model_scale" type="number" min="0" max="2" step="0.05" value="1"><small class="meta">0 为关闭，1 为训练原强度；建议先用 0.4–0.9 试听，过强时调低。</small></label>
         <details class="wide advanced"><summary>高级设置</summary><div class="advanced-grid">
           <label>运行后端<select name="backend"><option value="torch-eager">兼容模式</option><option value="torch">GPU Graph 加速（实验）</option></select></label>
-          <label>显存预算 GiB<input name="memory_budget_gib" data-generation-memory type="number" step="any" min="2" required value="23.5"></label>
+          <label>YuE2 显存预算 GiB<input name="memory_budget_gib" data-generation-memory type="number" step="any" min="2" required value="23.5"></label>
         <label>模型加载方式<select name="model_loading" data-generation-loading><option value="auto">自动选择（小显存分批加载）</option><option value="cpu-offload">低显存 · CPU 分批加载</option><option value="gpu">全部载入显卡</option></select></label>
         <p class="meta wide">三个创作页面同步并在当前浏览器记住。预算包含 2 GiB 预留，例如填 8 时进程最多分配约 6 GiB。自动选择在显卡或预算不超过 12 GiB 时使用 CPU 分批加载，速度较慢、占用内存更多；建议至少 32 GB 内存。此设置用于 YuE2 生成，不控制 RVC 训练或直接换声。</p>
 
@@ -234,6 +237,7 @@
 
     <section id="plan" class="panel">
       <div class="section-title"><div><span>02</span><h2>先写谱，再渲染</h2></div><p>原始计划可以精确恢复；编辑后的 ABC 会作为一个新版本重新生成整首歌。</p></div>
+      <div id="ace-plan-tools"></div>
       <div id="plan-result" class="results" aria-live="polite"></div>
       <form id="plan-form" class="grid-form">
         <label class="wide">风格提示<textarea name="style" rows="3" required>English soul ballad, expressive lead vocal, Rhodes piano, bass, brushed drums</textarea></label>
@@ -247,7 +251,7 @@ This melody still waits for you</textarea></label>
         <p class="meta wide">勾选“纯器乐”后将忽略歌词并向模型明确要求无演唱；这是生成提示，仍可能出现类似人声的声音。</p>
         <label>规划模式<select name="cot"><option value="full">旋律 + 和弦</option><option value="melody">仅旋律</option></select></label>
         <label>随机种子<input name="seed" type="number" min="0" max="9007199254740991" step="1" value="831001"></label>
-        <label>显存预算 GiB<input name="memory_budget_gib" data-generation-memory type="number" step="any" min="2" required value="23.5"></label>
+        <label>YuE2 显存预算 GiB<input name="memory_budget_gib" data-generation-memory type="number" step="any" min="2" required value="23.5"></label>
         <label>模型加载方式<select name="model_loading" data-generation-loading><option value="auto">自动选择（小显存分批加载）</option><option value="cpu-offload">低显存 · CPU 分批加载</option><option value="gpu">全部载入显卡</option></select></label>
         <p class="meta wide">三个创作页面同步并在当前浏览器记住。预算包含 2 GiB 预留，例如填 8 时进程最多分配约 6 GiB。自动选择在显卡或预算不超过 12 GiB 时使用 CPU 分批加载，速度较慢、占用内存更多；建议至少 32 GB 内存。此设置用于 YuE2 生成，不控制 RVC 训练或直接换声。</p>
 
@@ -260,7 +264,7 @@ This melody still waits for you</textarea></label>
           <label class="check"><input id="plan-exact" type="checkbox" checked>精确恢复原计划（忽略文本框修改）</label><small class="meta">如需编辑下方 ABC，请先取消勾选；修改后会作为新版本重新生成。</small>
           <button id="validate-plan-abc" type="button" class="ghost">校验当前 ABC</button>
           <button id="download-abc" class="ghost">下载 ABC</button>
-          <button id="render-plan" class="primary" data-idle-label="渲染完整歌曲">渲染完整歌曲</button>
+          <button id="render-plan" class="primary" data-idle-label="用 YuE2 渲染歌曲">用 YuE2 渲染歌曲</button>
         </div>
         <p id="plan-abc-status" class="meta" role="status" aria-live="polite"></p>
       </div>
@@ -301,7 +305,7 @@ This melody still waits for you</textarea></label>
           <label>曲风引导强度<input name="cfg_scale" type="number" min="0.1" max="5" step="0.05" value="1.5"></label>
           <label>采样温度<input name="temperature" type="number" min="0.1" max="2" step="0.05" value="1"></label>
           <label>Top-K<input name="topk" type="number" min="1" max="8191" step="1" value="250"></label>
-          <label>显存预算 GiB<input name="memory_budget_gib" data-generation-memory type="number" step="any" min="2" required value="23.5"></label>
+          <label>YuE2 显存预算 GiB<input name="memory_budget_gib" data-generation-memory type="number" step="any" min="2" required value="23.5"></label>
           <label>显存保护<select name="model_loading" data-generation-loading><option value="auto">自动（按可用显存调整）</option><option value="cpu-offload">低显存保护（单批次）</option><option value="gpu">标准双批次</option></select></label>
           <p class="meta wide">MuLaCover 会按歌曲时长动态分配 KV 缓存；低显存保护会改用单批次并将 CFG 降为 1.0，以避免重新编曲时整首任务因峰值显存失败。</p>
         </div></details>
@@ -325,19 +329,21 @@ This melody still waits for you</textarea></label>
         <audio controls preload="metadata" aria-label="原曲试听"></audio>
         <p data-preview-status role="status">可先试听，确认选中了正确的原曲。</p>
       </div>
+      <div id="ace-cover-tools"></div>
       <button id="transcribe-button" class="primary full" data-idle-label="上传并转谱" disabled>上传并转谱</button>
       <div id="cover-review" class="workbench hidden">
         <div id="cover-generation-fields">
+          <div id="ace-score-source"></div>
         <div class="workbench-head"><h3>第一步：核对旋律与歌词</h3><span class="badge">请先校对</span></div>
         <label>旋律 ABC<textarea id="cover-abc" rows="16" spellcheck="false"></textarea></label>
         <label>目标风格<textarea id="cover-style" rows="3">Jazz-funk, warm lead vocal, Rhodes piano, electric bass, tight drums</textarea></label>
         <label>歌词<textarea id="cover-lyrics" rows="10" placeholder="粘贴并按 [Verse] / [Chorus] 整理歌词"></textarea></label>
-        <label>显存预算 GiB<input name="memory_budget_gib" data-generation-memory type="number" step="any" min="2" required value="23.5"></label>
+        <label>YuE2 显存预算 GiB<input name="memory_budget_gib" data-generation-memory type="number" step="any" min="2" required value="23.5"></label>
         <label>模型加载方式<select name="model_loading" data-generation-loading><option value="auto">自动选择（小显存分批加载）</option><option value="cpu-offload">低显存 · CPU 分批加载</option><option value="gpu">全部载入显卡</option></select></label>
         <p class="meta wide">三个创作页面同步并在当前浏览器记住。预算包含 2 GiB 预留，例如填 8 时进程最多分配约 6 GiB。自动选择在显卡或预算不超过 12 GiB 时使用 CPU 分批加载，速度较慢、占用内存更多；建议至少 32 GB 内存。此设置用于 YuE2 生成，不控制 RVC 训练或直接换声。</p>
 
         <div class="cover-seed-settings">
-          <label>随机种子<input id="cover-seed" type="number" min="0" max="9007199254740991" step="1" value="831001" aria-describedby="cover-seed-hint"></label>
+          <label>YuE2 随机种子<input id="cover-seed" type="number" min="0" max="9007199254740991" step="1" value="831001" aria-describedby="cover-seed-hint"></label>
           <label class="check"><input id="cover-random-seed" type="checkbox" aria-describedby="cover-seed-hint">每次随机</label>
           <p id="cover-seed-hint" class="meta">勾选“每次随机”或填写 0，每次生成自动选择新种子；填写其他数字可固定结果。</p>
           <div class="cover-seed-receipt"><p id="cover-seed-used" class="meta hidden" role="status"></p><button id="cover-reuse-seed" type="button" class="ghost compact hidden">填回此种子复现</button></div>
@@ -346,9 +352,10 @@ This melody still waits for you</textarea></label>
         <div class="creation-options">
           <article id="cover-regenerate-choice" class="choice-card">
             <span class="choice-step">方案 A</span>
-            <h4>旋律重制</h4>
-            <p>按核对后的旋律、歌词和目标风格重新生成，使用 YuE2 自己的人声音色。</p>
-            <button id="generate-cover" class="ghost full" data-idle-label="生成旋律重制">生成旋律重制</button>
+            <h4>按谱重新生成</h4>
+            <p>选择引擎，按核对后的乐谱、歌词和曲风重新演唱。上方两组参数分别用于 ACE 和 YuE2。</p>
+            <button type="button" id="ace-cover-button" class="primary full" data-idle-label="ACE 按谱改编">ACE 按谱改编</button>
+            <button id="generate-cover" class="ghost full" data-idle-label="YuE2 旋律重制">YuE2 旋律重制</button>
           </article>
           <article class="choice-card accent-card">
             <span class="choice-step">参考音色转换</span>
@@ -366,7 +373,7 @@ This melody still waits for you</textarea></label>
                 <p id="rvc-pitch-summary" class="meta">保留原曲演唱音高。</p>
               </div>
               <div class="toolbar"><button id="rvc-cover-train" class="ghost compact" type="button">没有模型？去训练音色</button></div>
-              <div class="advanced-grid"><label>检索贴合度<input id="rvc-index-rate" type="number" min="0" max="1" step="0.05" value="0.75"></label><label>辅音保护<input id="rvc-protect" type="number" min="0" max="0.5" step="0.01" value="0.33"></label></div>
+              <div class="advanced-grid"><label>检索贴合度<input id="rvc-index-rate" required type="number" min="0" max="1" step="0.05" value="0.75"></label><label>辅音保护<input id="rvc-protect" required type="number" min="0" max="0.5" step="0.01" value="0.33"></label></div>
               <p class="meta">检索贴合度并非越高越好。听到咬字异常或杂音时，可先关闭检索进行对照。</p><button id="rvc-disable-index" type="button" class="ghost compact">关闭检索，保留当前音高</button>
             </div>
             <label class="mini-upload" id="reference-drop-zone">
@@ -387,10 +394,10 @@ This melody still waits for you</textarea></label>
             <details class="advanced voice-settings">
               <summary>音色转换高级设置</summary>
               <div class="advanced-grid">
-                <label>转换精度（步数）<input id="voice-steps" type="number" min="4" max="50" step="1" value="30"></label>
-                <label>音色贴合度<input id="voice-cfg" type="number" min="0" max="1.5" step="0.05" value="0.7"></label>
-                <label>人声音量 dB<input id="voice-gain" type="number" min="-18" max="12" step="0.5" value="0"></label>
-                <label>伴奏音量 dB<input id="backing-gain" type="number" min="-18" max="12" step="0.5" value="0"></label>
+                <label>转换精度（步数）<input id="voice-steps" required type="number" min="4" max="50" step="1" value="30"></label>
+                <label>音色贴合度<input id="voice-cfg" required type="number" min="0" max="1.5" step="0.05" value="0.7"></label>
+                <label>人声音量 dB<input id="voice-gain" required type="number" min="-18" max="12" step="0.5" value="0"></label>
+                <label>伴奏音量 dB<input id="backing-gain" required type="number" min="-18" max="12" step="0.5" value="0"></label>
                 <label class="check"><input id="voice-auto-f0" type="checkbox">自动匹配参考音域</label>
               </div>
             </details>
@@ -418,6 +425,7 @@ This melody still waits for you</textarea></label>
           <h3>1. 导入与试听素材</h3>
           <p class="meta">推荐 10–50 分钟干净、音色一致的素材。每段都可试听；含伴奏的歌曲请先分离人声，再确认是否用于训练。</p>
           <div class="grid two"><label>选择多个音频<input id="rvc-files" type="file" accept="audio/*,.m4a,.flac,.wav,.mp3" multiple></label><label>或导入整个文件夹<input id="rvc-folder" placeholder="填写本机音频文件夹路径"></label></div>
+          <div id="rvc-pending-asset" class="toolbar hidden"><span id="rvc-pending-name" role="status"></span><button type="button" id="rvc-clear-asset" class="ghost compact">移除待导入素材</button></div>
           <div class="grid two"><label>这些素材属于<select id="rvc-import-speaker"></select></label><label>素材类型<select id="rvc-source-type"><option value="unknown">待试听确认</option><option value="dry">已准备好纯人声</option><option value="mix">含伴奏的歌曲</option></select></label></div>
           <div class="toolbar"><button id="rvc-import" class="primary">导入素材</button><button id="rvc-separate" class="ghost">分离选中素材 / 检查伴奏</button></div>
           <p id="rvc-duration" class="meta"></p>
@@ -429,7 +437,7 @@ This melody still waits for you</textarea></label>
           <details><summary>高级训练设置与说话人</summary>
             <div class="grid two"><label>模型版本<select id="rvc-version"><option value="v2">RVC v2</option><option value="v1">RVC v1</option></select></label><label>采样率<select id="rvc-rate"><option value="48k">48 kHz</option><option value="40k">40 kHz</option><option value="32k">32 kHz</option></select></label><label>音高提取<select id="rvc-f0"><option value="rmvpe">RMVPE</option><option value="pm">Parselmouth</option></select></label><label>每隔多少轮保存<input id="rvc-save" type="number" min="1" max="100" value="5"></label><label>GPU 编号<input id="rvc-gpu" type="number" min="0" max="31" value="0"></label><label>数据加载进程数<input id="rvc-workers" type="number" min="0" max="4" value="0"></label></div>
             <div id="rvc-speakers" class="meta"></div>
-            <div class="grid two"><label>新说话人 ID<input id="rvc-speaker-id" type="number" min="0" max="109" value="1"></label><label>新说话人名称<input id="rvc-speaker-name" placeholder="例如：第二位演唱者"></label></div><button id="rvc-add-speaker" class="ghost">添加说话人</button>
+            <div class="grid two"><label>新说话人 ID<input id="rvc-speaker-id" required type="number" min="0" max="109" value="1"></label><label>新说话人名称<input id="rvc-speaker-name" placeholder="例如：第二位演唱者"></label></div><button id="rvc-add-speaker" class="ghost">添加说话人</button>
           </details>
           <p class="meta">步骤：素材预处理 → 音高 → HuBERT 特征 → 训练 → 检索索引 → 音色库。更换素材或模型结构时请新建项目；取消后会保留已保存的阶段和检查点。</p>
           <div class="toolbar"><button id="rvc-check-training" class="ghost">检查训练条件</button><button id="rvc-train" class="primary">开始 / 继续训练</button><button id="rvc-cancel" class="danger hidden">取消音色任务</button></div>
@@ -547,7 +555,7 @@ This melody still waits for you</textarea></label>
 
   <div id="global-player" class="global-player hidden"><div><small id="global-player-kind">正在试听</small><b id="global-player-title">未选择音频</b></div><audio id="global-audio" controls preload="metadata" aria-labelledby="global-player-title"></audio><button id="global-player-close" class="ghost compact" type="button" aria-label="关闭播放器"><i class="bi bi-x-lg"></i></button></div>
 
-  <footer>YuE2 本地整合包 · 制作者 By B站UP主：T8star-Aix · 仅绑定 127.0.0.1 · 权重与输出保存在本机</footer>
+  <footer>T8 音乐工作室 · YuE2 / ACE Flash · 制作者 By B站UP主：T8star-Aix · 仅绑定 127.0.0.1 · 权重与输出保存在本机</footer>
   <script src="/static/random_seed.js"></script>
   <script src="/static/app.js"></script>
   <script src="/static/mulacover.js"></script>
@@ -556,6 +564,7 @@ This melody still waits for you</textarea></label>
   <script src="/static/midi_timing.js"></script>
   <script src="/static/midi_editor.js"></script>
   <script src="/static/training_cleanup.js"></script>
+  <script src="/static/ace.js"></script>
   <script src="/static/assistant.js"></script>
 </body>
 </html>

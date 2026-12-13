@@ -151,7 +151,8 @@ def register_voice(root: Path, model: Path, indices: dict[int, Path], *, name: s
     for index in indices.values():
         if not index.is_file() or not 1 <= index.stat().st_size <= 2 * 1024**3:
             raise ValueError('检索 index 文件无效')
-        value = faiss.read_index(str(index))
+        from .faiss_paths import load_index
+        value = faiss.read_index(str(index)) if str(index).isascii() else load_index(index)
         if value.d != metadata['feature_dimensions'] or not value.is_trained or value.ntotal < 1:
             raise ValueError('index 维度、训练状态或内容与模型不匹配')
     files = {'model.pth': model}

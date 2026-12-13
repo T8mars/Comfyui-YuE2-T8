@@ -1,0 +1,90 @@
+{
+  "1": {
+    "class_type": "AMF_Prompt",
+    "inputs": {
+      "library": "examples",
+      "identifier": "051",
+      "language": "",
+      "family": "",
+      "style": "",
+      "keyword": "",
+      "tags": "",
+      "caption": "",
+      "lyrics": "",
+      "save": false
+    }
+  },
+  "2": {
+    "class_type": "AMF_Sampling",
+    "inputs": {
+      "bpm": 0,
+      "keyscale": "",
+      "timesignature": "",
+      "max_duration": 0,
+      "sampler": "ab3",
+      "steps": 0,
+      "cfg_scale": 1,
+      "redo": "16",
+      "score_batch": "4",
+      "streaming": true,
+      "concurrency": 3,
+      "plan_temperature": 1.0,
+      "plan_top_k": 30,
+      "plan_top_p": 0.9,
+      "plan_penalty": 1.0,
+      "plan_window": 0,
+      "abc_temperature": 0.7,
+      "abc_top_k": 30,
+      "abc_top_p": 0.9,
+      "abc_penalty": 1.005,
+      "abc_window": 100,
+      "music_temperature": 1.0,
+      "music_top_k": 100,
+      "music_top_p": 0.95,
+      "music_penalty": 1.2,
+      "music_window": 50
+    }
+  },
+  "3": {
+    "class_type": "AMF_Generate",
+    "inputs": {
+      "caption": [
+        "1",
+        0
+      ],
+      "lyrics": [
+        "1",
+        1
+      ],
+      "duration": 30.76,
+      "seed": 42,
+      "batch": 3,
+      "write_score": false,
+      "sampling": [
+        "2",
+        0
+      ]
+    }
+  },
+  "4": {
+    "class_type": "PreviewAudio",
+    "inputs": {
+      "audio": [
+        "3",
+        0
+      ]
+    }
+  },
+  "5": {
+    "class_type": "AMF_Export",
+    "inputs": {
+      "session": [
+        "3",
+        5
+      ],
+      "format": "flac",
+      "prefix": "ACE",
+      "metadata": true
+    }
+  }
+}

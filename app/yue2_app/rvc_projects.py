@@ -16,6 +16,14 @@ from .rvc_training import training_options
 AUDIO_SUFFIXES = {'.wav', '.flac', '.mp3', '.m4a', '.ogg', '.opus', '.aac', '.wma', '.mp4', '.webm'}
 
 
+def speaker_number(value: object) -> int:
+    if isinstance(value, str) and re.fullmatch(r'[0-9]{1,3}', value.strip()):
+        value = int(value)
+    if type(value) not in (int, float) or not 0 <= value <= 109 or int(value) != value:
+        raise ValueError('说话人 ID 必须为 0 到 109 的整数')
+    return int(value)
+
+
 def project_path(root: Path, ident: str) -> Path:
     if not re.fullmatch(r'[a-f0-9]{32}', ident):
         raise ValueError('无效训练项目 ID')
@@ -114,6 +122,7 @@ def add_material(root: Path, project: dict, source: Path, *, speaker_id: int = 0
         raise ValueError('请选择支持的音频文件')
     if source.stat().st_size > 1024**3:
         raise ValueError('单个素材不能超过 1 GB')
+    speaker_id = speaker_number(speaker_id)
     if speaker_id not in {int(s['id']) for s in project['speakers']}:
         raise ValueError('说话人 ID 不存在')
     if source_type not in ('dry', 'mix', 'unknown'):

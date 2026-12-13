@@ -1,0 +1,40 @@
+{
+  "version": 3,
+  "name": "Reference songs (4)",
+  "duration_policy": "model",
+  "sha256": "0ca36ef934d21f8514c6593895f1157d0507a64810a20aed3612c8b1d103e914",
+  "samples": [
+    {
+      "id": "01",
+      "example_id": "001",
+      "index": 0,
+      "language": "en",
+      "kind": "vocal",
+      "seed": 20261128
+    },
+    {
+      "id": "03",
+      "example_id": "051",
+      "index": 50,
+      "language": "zh",
+      "kind": "vocal",
+      "seed": 20261178
+    },
+    {
+      "id": "07",
+      "example_id": "102",
+      "index": 101,
+      "language": "fr",
+      "kind": "vocal",
+      "seed": 20261229
+    },
+    {
+      "id": "10",
+      "example_id": "162",
+      "index": 161,
+      "language": null,
+      "kind": "instrumental",
+      "seed": 20261289
+    }
+  ]
+}

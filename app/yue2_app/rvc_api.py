@@ -6,7 +6,7 @@ import re
 
 from .io import atomic_json, within
 from .rvc_library import get_voice, list_voices, locations, rename_voice, trash_voice
-from .rvc_projects import create_project, get_project, list_projects, save_project
+from .rvc_projects import create_project, get_project, list_projects, save_project, speaker_number
 from .rvc_training import training_options
 
 
@@ -147,8 +147,8 @@ def post(handler, parsed, store, root: Path) -> bool:
         if 'speakers' in data:
             speakers, seen = [], set()
             for item in data['speakers']:
-                sid, name = int(item['id']), str(item['name']).strip()
-                if sid in seen or not 0 <= sid <= 109 or not name or len(name) > 100 or any(c in name for c in '|\n\r'):
+                sid, name = speaker_number(item.get('id')), str(item.get('name') or '').strip()
+                if sid in seen or not name or len(name) > 100 or any(c in name for c in '|\n\r'):
                     raise ValueError('说话人 ID 或名称无效')
                 speakers.append({'id': sid, 'name': name})
                 seen.add(sid)
@@ -177,7 +177,7 @@ def post(handler, parsed, store, root: Path) -> bool:
                 # the user has just declared unsuitable.
                 item['reviewed'] = False
             if 'speaker_id' in update:
-                sid = int(update['speaker_id'])
+                sid = speaker_number(update['speaker_id'])
                 if sid not in {speaker['id'] for speaker in project['speakers']}:
                     raise ValueError('素材对应的说话人不存在')
                 item['speaker_id'] = sid

@@ -32,7 +32,9 @@ class TrainingPreflight(unittest.TestCase):
             self.assertTrue(result['ready'])
             self.assertTrue(any('不足 5 分钟' in warning for warning in result['warnings']))
             project['materials'][0]['reviewed'] = False
-            self.assertFalse(check_training(root, project)['ready'])
+            result = check_training(root, project)
+            self.assertFalse(result['ready'])
+            self.assertEqual(sum('试听' in error for error in result['errors']), 1)
 
     def test_unclassified_and_unseparated_mix_fail_before_training(self):
         with tempfile.TemporaryDirectory() as temporary, patch.dict(os.environ, {'CUDA_VISIBLE_DEVICES': '-1'}):

@@ -1,0 +1,33 @@
+{
+  "1": {
+    "class_type": "AMF_ScoreEditor",
+    "inputs": {
+      "edited": "",
+      "original": "X:1\nT:Morning light\nM:4/4\nL:1/8\nQ:1/4=96\nK:C\n\"C\"C2 E2 G2 c2 | \"Am\"B2 A2 G4 | \"Dm\"F2 A2 d2 c2 | \"G\"B2 A2 G4 |\n\"C\"E2 G2 c4 | \"Am\"B2 A2 E4 | \"G\"D2 F2 G2 B2 | \"C\"c8 |]"
+    }
+  },
+  "2": {
+    "class_type": "AMF_Generate",
+    "inputs": {
+      "caption": "Warm jazz piano trio, brushed drums, instrumental",
+      "lyrics": "",
+      "duration": 20,
+      "seed": 84,
+      "batch": 1,
+      "write_score": true,
+      "score": [
+        "1",
+        0
+      ]
+    }
+  },
+  "3": {
+    "class_type": "PreviewAudio",
+    "inputs": {
+      "audio": [
+        "2",
+        0
+      ]
+    }
+  }
+}

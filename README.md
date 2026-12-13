@@ -1,4 +1,14 @@
-# ComfyUI YuE2 T8
+# T8 音乐工作室 v2.0.10
+
+Windows 本地创作工作台，集成 YuE2、ACE Music V1 Flash、MIDI 编辑、MuLaCover、Seed-VC 与 RVC。
+
+完整解压后双击 **T8 音乐工作室.exe**。首次使用请先读 [使用说明](使用说明.md)。代码更新包适用于本地版 v1.6.14、v2.0.0、v2.0.1、v2.0.2、v2.0.3、v2.0.4、v2.0.5、v2.0.6、v2.0.7、v2.0.8 和 v2.0.9。项目、音色和模型保留在原目录，运行前请停止旧服务。
+
+## 旧版资料
+
+以下保留 YuE2 上游仓库的说明和许可信息。节点安装、旧版发布和在线更新说明仅适用于相应的原项目。
+
+### ComfyUI YuE2 T8
 
 [中文](#中文说明) · [English](#english) · [模型仓库 / Model weights](https://huggingface.co/t8star/YuE2-Comfy) · [ComfyUI Registry](https://registry.comfy.org/nodes/yue2-t8)
 

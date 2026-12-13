@@ -1,0 +1,33 @@
+{
+  "1": {
+    "class_type": "AMF_Generate",
+    "inputs": {
+      "caption": "Acoustic folk-pop, warm lead vocals, soft fingerpicked guitar",
+      "lyrics": "[Verse]\n风吹过河堤，晚霞落在窗前\n[Chorus]\n我们沿着小路，慢慢走到明天",
+      "duration": 30,
+      "seed": 43,
+      "batch": 1,
+      "write_score": false
+    }
+  },
+  "2": {
+    "class_type": "PreviewAudio",
+    "inputs": {
+      "audio": [
+        "1",
+        0
+      ]
+    }
+  },
+  "3": {
+    "class_type": "SaveAudioAdvanced",
+    "inputs": {
+      "audio": [
+        "1",
+        0
+      ],
+      "filename_prefix": "audio/ACE",
+      "format": "flac"
+    }
+  }
+}

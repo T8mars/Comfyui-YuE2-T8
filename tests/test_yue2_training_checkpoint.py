@@ -54,6 +54,17 @@ class CheckpointTests(unittest.TestCase):
             self.assertEqual(sampler.random(), expected_python)
             self.assertEqual(numpy_generator.random(), expected_numpy)
 
+    def test_training_config_rejects_truncation_and_boolean_numbers(self):
+        from app.yue2_app.yue2_trainer import training_config
+        for key, value in [('rank', 8.7), ('steps', True), ('steps', 1.3),
+                           ('gradient_accumulation', False), ('codec_window_tokens', 256.7),
+                           ('validate_every', None), ('seed', float('inf')),
+                           ('learning_rate', None), ('user_fraction', True)]:
+            with self.subTest(key=key, value=value), self.assertRaises(ValueError):
+                training_config({key: value})
+        self.assertEqual(training_config({'rank':'16', 'steps':250.0})['steps'], 250)
+        self.assertEqual(training_config({'learning_rate':'5e-7'})['learning_rate'], 5e-7)
+
     def test_rejects_identity_change(self):
         from app.yue2_app.yue2_trainer import training_config
         config = training_config({"rank": 16})

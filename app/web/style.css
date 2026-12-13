@@ -166,6 +166,11 @@ textarea { resize: vertical; }
 .upload-preview-head button { padding: 6px 12px; font-size: 12px; }
 .upload-preview audio { display: block; width: 100%; min-width: 0; margin-top: 10px; }
 .upload-preview p { margin: 8px 0 0; color: var(--muted); font-size: 12px; }
+.remix-track { min-width: 0; }
+.remix-track-detail { display: grid; gap: 8px; margin-top: 6px; padding: 10px; border: 1px solid var(--blue-line); border-radius: 9px; background: var(--panel); }
+.remix-track-detail span, #remix-preview b { min-width: 0; overflow-wrap: anywhere; font-size: 13px; }
+.remix-track-detail > div { display: flex; gap: 6px; flex-wrap: wrap; }
+#remix-preview .upload-preview-head { flex-wrap: wrap; }
 .remix-midi-source { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 14px; padding: 18px; border: 1px solid var(--blue-line); border-radius: 12px; background: var(--blue-soft); }
 .upload-box b, .mini-upload b { overflow-wrap: anywhere; }
 .voice-settings { margin-top: 12px; }
@@ -180,8 +185,21 @@ textarea { resize: vertical; }
 .result-card header, .history-card header { display: flex; align-items: center; justify-content: space-between; gap: 16px; padding: 0; margin: 0; border: 0; background: none; }
 .result-card audio, .history-card audio { width: 100%; margin-top: 14px; }
 .meta { color: var(--muted); font-size: 12px; line-height: 1.6; }
-.history-list { display: grid; gap: 12px; }
-.history-card { display: grid; grid-template-columns: 1fr auto; gap: 8px 20px; }
+.history-list { display:grid; gap:12px; grid-template-columns:minmax(0,1fr); }
+.history-card { display:grid; grid-template-columns:minmax(0,1fr) auto; gap:8px 20px; min-width:0; overflow-wrap:anywhere; }
+.history-card > *, .history-card header > div, .results .result-card, .result-card header > div { min-width:0; overflow-wrap:anywhere; }
+.history-card > header { justify-content:flex-start; margin:0; align-items:flex-start; }
+.history-card > header .cleanup-select { flex:none; }
+.history-card > header:has(+ .ace-output), .history-card > .ace-output, .history-card > [data-ace-action] { grid-column:1/-1; }
+.history-card > [data-ace-action] { justify-self:start; }
+.history-card > .ace-output { margin-bottom:0; }
+.history-card .comparison-result { padding:10px 0 2px; }
+.history-card .comparison-result .toolbar { margin-top:8px; }
+.history-card .comparison-result audio { display:block; margin-top:6px; }
+.history-card .comparison-result .meta { margin:0; }
+.history-card .toolbar > * { white-space:normal; max-width:100%; }
+.history-card .stem-previews summary { cursor:pointer; }
+.results .result-card header .badge { flex-shrink:0; }
 .history-card audio { grid-column: 1 / -1; }
 .history-card .toolbar, .history-card .job-log { grid-column: 1 / -1; }
 .history-card > .meta, .history-card > .stem-previews, .history-card > .comparison-result { grid-column: 1 / -1; }
@@ -262,7 +280,9 @@ footer { padding: 30px; border-top: 1px solid #e0e5ed; color: #8a94a5; text-alig
   .remix-midi-source { grid-template-columns: 1fr; }
   .tab { padding: 15px 16px; }
   .toolbar { flex-wrap: wrap; }
-  .history-card { grid-template-columns: 1fr; }
+  .history-card { grid-template-columns:minmax(0,1fr); padding:14px; }
+  .history-card > header { gap:10px; }
+  .history-card .toolbar > * { flex:1 1 auto; text-align:center; justify-content:center; }
   .doctor-action { align-items: stretch; flex-direction: column; }
   .update-action { align-items: stretch; flex-direction: column; }
   .task-center { margin-bottom: 30px; }
@@ -291,6 +311,8 @@ footer { padding: 30px; border-top: 1px solid #e0e5ed; color: #8a94a5; text-alig
 #voices .grid.two { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 18px; margin: 16px 0; }
 #voices .result-card { margin-bottom: 20px; }
 #voices .rvc-material { border-top: 1px solid var(--line); padding: 20px 0; }
+#rvc-pending-asset { justify-content:flex-start; flex-wrap:wrap; }
+#rvc-pending-name, #rvc-storage-plan, #rvc-result, #cover .mini-upload b, #cover .drop-zone b { overflow-wrap:anywhere; min-width:0; }
 #voices .rvc-material-title { display: flex; align-items: center; justify-content: space-between; gap: 16px; overflow-wrap: anywhere; }
 #voices audio { width: 100%; margin: 10px 0; }
 #voices .rvc-check { display: flex; flex-direction: row; align-items: center; min-width: auto; }

@@ -293,10 +293,21 @@ class AssetLibrary:
                         _json(base_metadata), _json(dict(provenance or {})), now))
         return self.get_asset(asset_id)
 
+    @staticmethod
+    def _check_edit(row, expected_revision_id, expected_updated_at):
+        if ((expected_revision_id is not None and row["current_revision_id"] != expected_revision_id)
+                or (expected_updated_at is not None and row["updated_at"] != expected_updated_at)):
+            raise ValueError("素材已在其他窗口更新。请先复制本次修改，刷新素材库后重新编辑。")
+
+    @staticmethod
+    def _tags_json(tags):
+        return _json([str(item).strip()[:50] for item in list(tags)[:30] if str(item).strip()])
+
     @_blob_locked
     def create_text(self, *, kind: str, title: str, text: str, tags=None,
                     rights=None, provenance=None, parent_revision_id: str | None = None,
-                    asset_id: str | None = None) -> dict:
+                    asset_id: str | None = None, expected_revision_id=None,
+                    expected_updated_at=None) -> dict:
         if kind not in TEXT_KINDS:
             raise ValueError("文本素材类型无效")
         title, text = str(title).strip()[:200], str(text)
@@ -308,34 +319,35 @@ class AssetLibrary:
         import hashlib
         digest = hashlib.sha256(encoded).hexdigest()
         destination = self._blob_path(digest, suffix)
-        destination.parent.mkdir(parents=True, exist_ok=True)
-        if not destination.exists():
-            temporary = destination.with_name(f".{destination.name}.{uuid.uuid4().hex}.tmp")
-            try:
-                temporary.write_bytes(encoded)
-                os.replace(temporary, destination)
-            finally:
-                temporary.unlink(missing_ok=True)
         with self.transaction() as db:
             if asset_id:
                 asset_id = _ident(asset_id, "素材 ID")
-                existing = db.execute("SELECT kind FROM assets WHERE id=? AND status='active'", (asset_id,)).fetchone()
+                existing = db.execute("SELECT kind,current_revision_id,updated_at,tags_json FROM assets WHERE id=? AND status='active'", (asset_id,)).fetchone()
                 if existing is None or existing["kind"] != kind:
                     raise ValueError("素材不存在或类型不匹配")
-                parent_revision_id = parent_revision_id or db.execute(
-                    "SELECT current_revision_id FROM assets WHERE id=?", (asset_id,)).fetchone()[0]
+                self._check_edit(existing, expected_revision_id, expected_updated_at)
+                parent_revision_id = parent_revision_id or existing["current_revision_id"]
                 parent_revision_id = _ident(parent_revision_id, "父版本 ID")
                 parent = db.execute("SELECT 1 FROM revisions WHERE id=? AND asset_id=?",
                                     (parent_revision_id, asset_id)).fetchone()
                 if parent is None:
                     raise ValueError("父版本不属于当前文本素材")
-                db.execute("UPDATE assets SET title=?,updated_at=?,current_revision_id=? WHERE id=?",
-                           (title, now, revision_id, asset_id))
+                tags_json = existing["tags_json"] if tags is None else self._tags_json(tags)
+                db.execute("UPDATE assets SET title=?,tags_json=?,updated_at=?,current_revision_id=? WHERE id=?",
+                           (title, tags_json, now, revision_id, asset_id))
             else:
                 asset_id = uuid.uuid4().hex
                 db.execute("INSERT INTO assets(id,kind,title,tags_json,rights_json,created_at,updated_at,current_revision_id) VALUES(?,?,?,?,?,?,?,?)",
-                           (asset_id, kind, title, _json(list(tags or [])), _json(dict(rights or {})),
+                           (asset_id, kind, title, self._tags_json(tags or []), _json(dict(rights or {})),
                             now, now, revision_id))
+            destination.parent.mkdir(parents=True, exist_ok=True)
+            if not destination.exists():
+                temporary = destination.with_name(f".{destination.name}.{uuid.uuid4().hex}.tmp")
+                try:
+                    temporary.write_bytes(encoded)
+                    os.replace(temporary, destination)
+                finally:
+                    temporary.unlink(missing_ok=True)
             db.execute("INSERT INTO revisions(id,asset_id,parent_revision_id,blob_sha256,blob_suffix,mime,size,metadata_json,provenance_json,created_at) VALUES(?,?,?,?,?,?,?,?,?,?)",
                        (revision_id, asset_id, parent_revision_id, digest, suffix,
                         "text/vnd.abc" if kind == "score" else "text/plain", len(encoded),
@@ -355,8 +367,9 @@ class AssetLibrary:
             clauses.append("a.kind=?")
             values.append(kind)
         if query:
-            clauses.append("(a.title LIKE ? OR a.tags_json LIKE ?)")
-            needle = f"%{str(query)[:200]}%"
+            clauses.append("(a.title LIKE ? ESCAPE '!' OR a.tags_json LIKE ? ESCAPE '!')")
+            literal = str(query)[:200].replace("!", "!!").replace("%", "!%").replace("_", "!_")
+            needle = f"%{literal}%"
             values.extend((needle, needle))
         join = ""
         if project_id:
@@ -425,7 +438,8 @@ class AssetLibrary:
             raise FileNotFoundError("素材内容缺失或损坏")
         return path, info
 
-    def update_asset(self, asset_id: str, *, title=None, tags=None, status=None) -> dict:
+    def update_asset(self, asset_id: str, *, title=None, tags=None, status=None,
+                     expected_revision_id=None, expected_updated_at=None) -> dict:
         asset_id = _ident(asset_id, "素材 ID")
         fields, values = [], []
         if title is not None:
@@ -435,9 +449,8 @@ class AssetLibrary:
             fields.append("title=?")
             values.append(title)
         if tags is not None:
-            tags = [str(item).strip()[:50] for item in list(tags)[:30] if str(item).strip()]
             fields.append("tags_json=?")
-            values.append(_json(tags))
+            values.append(self._tags_json(tags))
         if status is not None:
             if status not in {"active", "trashed"}:
                 raise ValueError("素材状态无效")
@@ -447,6 +460,11 @@ class AssetLibrary:
             fields.append("updated_at=?")
             values.append(_now())
             with self.transaction() as db:
+                if expected_revision_id is not None or expected_updated_at is not None:
+                    row = db.execute("SELECT current_revision_id,updated_at FROM assets WHERE id=?", (asset_id,)).fetchone()
+                    if row is None:
+                        raise KeyError(asset_id)
+                    self._check_edit(row, expected_revision_id, expected_updated_at)
                 changed = db.execute(f"UPDATE assets SET {','.join(fields)} WHERE id=?", (*values, asset_id)).rowcount
                 if not changed:
                     raise KeyError(asset_id)
@@ -485,14 +503,14 @@ class AssetLibrary:
                     raise KeyError(project_id)
         return self.get_project(project_id)
 
-    def list_projects(self, limit: int = 100, status: str = "active") -> list[dict]:
+    def list_projects(self, limit: int = 100, status: str = "active", offset: int = 0) -> list[dict]:
         if status not in {"active", "archived"}:
             raise ValueError("项目状态无效")
         with self.reading() as db:
             rows = db.execute("SELECT p.*,COUNT(pa.asset_id) AS asset_count FROM projects p "
                               "LEFT JOIN project_assets pa ON pa.project_id=p.id WHERE p.status=? "
-                              "GROUP BY p.id ORDER BY p.updated_at DESC LIMIT ?",
-                              (status, min(500, max(1, int(limit))))).fetchall()
+                              "GROUP BY p.id ORDER BY p.updated_at DESC,p.id DESC LIMIT ? OFFSET ?",
+                              (status, min(500, max(1, int(limit))), max(0, int(offset)))).fetchall()
         values = []
         for row in rows:
             item = dict(row)
@@ -691,9 +709,14 @@ class AssetLibrary:
             config = training_config(config)
         ident, now = uuid.uuid4().hex, _now()
         with self.transaction() as db:
-            snapshot = db.execute("SELECT training_kind FROM dataset_snapshots WHERE id=?", (snapshot_id,)).fetchone()
+            snapshot = db.execute("SELECT training_kind,manifest_json FROM dataset_snapshots WHERE id=?", (snapshot_id,)).fetchone()
             if snapshot is None or snapshot["training_kind"] != training_kind:
                 raise ValueError("训练素材快照不存在或类型不一致")
+            if training_kind == "yue2_style":
+                # Keep preview prompts tied to the immutable dataset used by this run.
+                options = _decoded(snapshot["manifest_json"], {}).get("options", {})
+                for field in ("default_style", "default_lyrics"):
+                    config[field] = str(options.get(field) or "").strip()
             db.execute(
                 "INSERT INTO training_runs(id,title,training_kind,snapshot_id,state,config_json,created_at,updated_at) "
                 "VALUES(?,?,?,?,?,?,?,?)",

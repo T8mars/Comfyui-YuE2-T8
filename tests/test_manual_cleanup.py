@@ -265,6 +265,16 @@ class JobCleanupTest(unittest.TestCase):
         self.job(2, "running", {"source": str(self.outputs / first / "artifact.txt")})
         self.assertFalse(self.store.job_cleanup({"ids": [first], "confirmed": True}, execute=True)["deleted"])
 
+    def test_cleanup_preview_honors_single_status(self):
+        failed, cancelled = self.job(1, "failed"), self.job(2, "cancelled")
+        self.job(3)
+        for status, expected in (("failed", [failed]), ("cancelled", [cancelled]), ("", [failed, cancelled])):
+            data = {"mode": "failed_cancelled", "filters": {"status": status}}
+            self.assertCountEqual(self.store.job_cleanup(data)["deletable"], expected)
+        for bad in ("complete", "running", None, []):
+            with self.assertRaises(ValueError):
+                self.store.job_cleanup({"mode": "failed_cancelled", "filters": {"status": bad}})
+
     def test_failed_cleanup_filters_and_preview_ids_exclude_later_jobs(self):
         failed, complete = self.job(1, "failed"), self.job(2)
         preview = self.store.job_cleanup({"mode": "failed_cancelled", "filters": {"query": failed}})

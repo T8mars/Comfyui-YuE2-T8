@@ -1,0 +1,45 @@
+{
+  "1": {
+    "class_type": "AMF_History",
+    "inputs": {
+      "keyword": "",
+      "status": "retake_2s",
+      "index": 1,
+      "sort": "newest",
+      "workspace": "",
+      "playlist": ""
+    }
+  },
+  "2": {
+    "class_type": "AMF_Retake",
+    "inputs": {
+      "session": [
+        "1",
+        0
+      ],
+      "cut": "time",
+      "seconds": 2,
+      "abc_prefix": "",
+      "seed": 42,
+      "music": true
+    }
+  },
+  "3": {
+    "class_type": "PreviewAudio",
+    "inputs": {
+      "audio": [
+        "2",
+        0
+      ]
+    }
+  },
+  "4": {
+    "class_type": "PreviewAny",
+    "inputs": {
+      "source": [
+        "1",
+        1
+      ]
+    }
+  }
+}

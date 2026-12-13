@@ -38,10 +38,12 @@ def _number(request: dict, name: str, default: float, low: float, high: float) -
         raise ValueError(f"{name} 必须是数字")
     try:
         value = float(raw)
-    except (TypeError, ValueError) as exc:
+    except (TypeError, ValueError, OverflowError) as exc:
         raise ValueError(f"{name} 必须是数字") from exc
     if not math.isfinite(value) or not low <= value <= high:
         raise ValueError(f"{name} 必须在 {low} 到 {high} 之间")
+    if name in {'diffusion_steps', 'semi_tone_shift', 'speaker_id'} and not value.is_integer():
+        raise ValueError(f"{name} 必须是整数")
     return value
 
 

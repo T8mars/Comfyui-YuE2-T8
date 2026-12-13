@@ -1,0 +1,11 @@
+{
+  "caption": "Warm jazz piano trio, brushed drums, instrumental",
+  "lyrics": "",
+  "duration": 6,
+  "seed": 42,
+  "music": true,
+  "abc": false,
+  "batch": 1,
+  "concurrency": 1,
+  "streaming": true
+}

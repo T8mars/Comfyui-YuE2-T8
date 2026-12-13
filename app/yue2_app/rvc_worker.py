@@ -36,7 +36,7 @@ def import_materials(root, project, request, ctx):
     for i, path in enumerate(files):
         ctx.progress('rvc_import', i, len(files))
         try:
-            item = add_material(root, project, path, speaker_id=int(request.get('speaker_id', 0)),
+            item = add_material(root, project, path, speaker_id=request.get('speaker_id', 0),
                                 source_type=request.get('source_type', 'unknown'),
                                 display_name=(display_names[i] if i < len(display_names) else
                                               request.get('names', {}).get(str(path))))

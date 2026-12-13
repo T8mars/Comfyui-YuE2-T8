@@ -1,0 +1,17 @@
+{
+  "1": {
+    "class_type": "AMF_Diagnostics",
+    "inputs": {
+      "verify": false
+    }
+  },
+  "2": {
+    "class_type": "PreviewAny",
+    "inputs": {
+      "source": [
+        "1",
+        0
+      ]
+    }
+  }
+}

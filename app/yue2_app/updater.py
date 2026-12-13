@@ -92,6 +92,10 @@ def public_update(manifest: dict, current_version: str) -> dict:
 
 
 def check_update(current_version: str) -> tuple[dict, dict]:
+    if current_version in {"2.0.0","2.0.1","2.0.2","2.0.3","2.0.4","2.0.5","2.0.6","2.0.7","2.0.8","2.0.9","2.0.10"}:
+        # The standalone studio is distributed separately from the node releases.
+        return {"current_version":current_version, "latest_version":current_version,
+                "update_available":False, "channel":"offline"}, {}
     manifest = fetch_manifest()
     return public_update(manifest, current_version), manifest
 

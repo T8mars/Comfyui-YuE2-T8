@@ -1,0 +1,58 @@
+{
+  "1": {
+    "class_type": "AMF_History",
+    "inputs": {
+      "keyword": "",
+      "status": "audio",
+      "index": 1,
+      "sort": "newest",
+      "workspace": "",
+      "playlist": ""
+    }
+  },
+  "2": {
+    "class_type": "AMF_ReadSession",
+    "inputs": {
+      "session": [
+        "1",
+        0
+      ]
+    }
+  },
+  "3": {
+    "class_type": "PreviewAudio",
+    "inputs": {
+      "audio": [
+        "2",
+        0
+      ]
+    }
+  },
+  "4": {
+    "class_type": "PreviewAny",
+    "inputs": {
+      "source": [
+        "1",
+        1
+      ]
+    }
+  },
+  "5": {
+    "class_type": "AMF_Artwork",
+    "inputs": {
+      "session": [
+        "2",
+        5
+      ]
+    }
+  },
+  "6": {
+    "class_type": "PreviewImage",
+    "inputs": {
+      "images": [
+        "5",
+        0
+      ]
+    }
+  }
+}

@@ -1,0 +1,88 @@
+{
+  "version": 2,
+  "name": "Reference songs (10)",
+  "duration_policy": "model",
+  "sha256": "aac33c434835a408abecdbd04eafcfa67df2dae1de81d91ac8d99132a13e0643",
+  "samples": [
+    {
+      "id": "01",
+      "example_id": "001",
+      "index": 0,
+      "language": "en",
+      "kind": "vocal",
+      "seed": 20261128
+    },
+    {
+      "id": "02",
+      "example_id": "002",
+      "index": 1,
+      "language": "en",
+      "kind": "vocal",
+      "seed": 20261129
+    },
+    {
+      "id": "03",
+      "example_id": "051",
+      "index": 50,
+      "language": "zh",
+      "kind": "vocal",
+      "seed": 20261178
+    },
+    {
+      "id": "04",
+      "example_id": "065",
+      "index": 64,
+      "language": "ja",
+      "kind": "vocal",
+      "seed": 20261192
+    },
+    {
+      "id": "05",
+      "example_id": "075",
+      "index": 74,
+      "language": "ko",
+      "kind": "vocal",
+      "seed": 20261202
+    },
+    {
+      "id": "06",
+      "example_id": "085",
+      "index": 84,
+      "language": "es",
+      "kind": "vocal",
+      "seed": 20261212
+    },
+    {
+      "id": "07",
+      "example_id": "102",
+      "index": 101,
+      "language": "fr",
+      "kind": "vocal",
+      "seed": 20261229
+    },
+    {
+      "id": "08",
+      "example_id": "094",
+      "index": 93,
+      "language": "pt",
+      "kind": "vocal",
+      "seed": 20261221
+    },
+    {
+      "id": "09",
+      "example_id": "161",
+      "index": 160,
+      "language": null,
+      "kind": "instrumental",
+      "seed": 20261288
+    },
+    {
+      "id": "10",
+      "example_id": "162",
+      "index": 161,
+      "language": null,
+      "kind": "instrumental",
+      "seed": 20261289
+    }
+  ]
+}

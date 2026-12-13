@@ -20,18 +20,40 @@ CHECKPOINT_SCHEMA = 1
 
 def training_config(value: dict | None) -> dict:
     value = dict(value or {})
+    def integer(key, default):
+        raw = value.get(key, default)
+        if type(raw) is int:
+            return raw
+        if type(raw) is float and raw.is_integer():
+            return int(raw)
+        if isinstance(raw, str):
+            try:
+                return int(raw)
+            except ValueError:
+                pass
+        raise ValueError(f"{key} 必须是整数")
+
+    def number(key, default):
+        raw = value.get(key, default)
+        if not isinstance(raw, bool):
+            try:
+                return float(raw)
+            except (TypeError, ValueError, OverflowError):
+                pass
+        raise ValueError(f"{key} 必须是数值")
+
     result = {
-        "rank": int(value.get("rank", 16)),
-        "steps": int(value.get("steps", 800)),
-        "gradient_accumulation": int(value.get("gradient_accumulation", 2)),
-        "codec_window_tokens": int(value.get("codec_window_tokens", 768)),
-        "learning_rate": float(value.get("learning_rate", 1e-4)),
-        "user_fraction": float(value.get("user_fraction", .7)),
-        "warmup_steps": int(value.get("warmup_steps", 50)),
-        "schedule_steps": int(value.get("schedule_steps", value.get("steps", 800))),
-        "validate_every": int(value.get("validate_every", 100)),
-        "save_every": int(value.get("save_every", 100)),
-        "seed": int(value.get("seed", 831001)),
+        "rank": integer("rank", 16),
+        "steps": integer("steps", 800),
+        "gradient_accumulation": integer("gradient_accumulation", 2),
+        "codec_window_tokens": integer("codec_window_tokens", 768),
+        "learning_rate": number("learning_rate", 1e-4),
+        "user_fraction": number("user_fraction", .7),
+        "warmup_steps": integer("warmup_steps", 50),
+        "schedule_steps": integer("schedule_steps", value.get("steps", 800)),
+        "validate_every": integer("validate_every", 100),
+        "save_every": integer("save_every", 100),
+        "seed": integer("seed", 831001),
         "max_sequence": MAX_SEQUENCE,
         "loss_block": LOSS_BLOCK,
         "mode": "cot_off_ar_lora",

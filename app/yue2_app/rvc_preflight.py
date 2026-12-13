@@ -25,9 +25,7 @@ def check_training(root: Path, project: dict) -> dict:
     errors, warnings = [], []
     if not selected:
         errors.append('请先导入并选择训练素材')
-    if any(not item.get('reviewed') for item in selected):
-        errors.append('请先逐段试听并确认选中的素材')
-    if selected:
+    else:
         try:
             validate_material_selection(project, verify_files=False)
         except ValueError as error:

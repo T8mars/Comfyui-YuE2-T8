@@ -1,0 +1,97 @@
+{
+  "1": {
+    "class_type": "AMF_Load",
+    "inputs": {
+      "models": "auto",
+      "runtime": "auto",
+      "precision": "auto",
+      "audio_backend": "auto",
+      "device": "auto",
+      "gpu": 0,
+      "loop_depth": 2,
+      "staged": "auto",
+      "low_vram": "auto",
+      "decoder_half": "auto",
+      "split_vocab": "auto",
+      "kv_mib": 0,
+      "gpu_share": 0,
+      "audio_gib": 0,
+      "drafter": false,
+      "draft_text": -1,
+      "draft_music": -1,
+      "compile_audio": "auto",
+      "load": "on demand"
+    }
+  },
+  "2": {
+    "class_type": "AMF_Sampling",
+    "inputs": {
+      "bpm": 96,
+      "keyscale": "C major",
+      "timesignature": "4",
+      "max_duration": 0,
+      "sampler": "ab3",
+      "steps": 15,
+      "cfg_scale": 1,
+      "redo": "16",
+      "score_batch": "4",
+      "streaming": true,
+      "concurrency": 1,
+      "plan_temperature": 1.0,
+      "plan_top_k": 30,
+      "plan_top_p": 0.9,
+      "plan_penalty": 1.0,
+      "plan_window": 0,
+      "abc_temperature": 0.7,
+      "abc_top_k": 30,
+      "abc_top_p": 0.9,
+      "abc_penalty": 1.005,
+      "abc_window": 100,
+      "music_temperature": 1.0,
+      "music_top_k": 100,
+      "music_top_p": 0.95,
+      "music_penalty": 1.2,
+      "music_window": 50
+    }
+  },
+  "3": {
+    "class_type": "AMF_Generate",
+    "inputs": {
+      "caption": "Indie folk duet, acoustic guitar, warm close harmonies, gentle hand percussion",
+      "lyrics": "[Verse]\n灯光落在你的肩头\nWe watch the water turn to gold\n\n[Chorus]\n和我一起走\nFollow the river home",
+      "duration": 51.2,
+      "seed": 42,
+      "batch": 1,
+      "write_score": true,
+      "runtime": [
+        "1",
+        0
+      ],
+      "sampling": [
+        "2",
+        0
+      ]
+    }
+  },
+  "4": {
+    "class_type": "PreviewAudio",
+    "inputs": {
+      "audio": [
+        "3",
+        0
+      ]
+    }
+  },
+  "5": {
+    "class_type": "AMF_Export",
+    "inputs": {
+      "session": [
+        "3",
+        5
+      ],
+      "format": "flac",
+      "prefix": "ACE",
+      "metadata": true
+    }
+  }
+}

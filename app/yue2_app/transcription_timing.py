@@ -41,7 +41,34 @@ def _rows(path):
     return [line.split('\t') for line in path.read_text(encoding='utf-8').splitlines() if line.strip()]
 
 
-def align_abc_to_audio(output: Path, result: dict, notation_builder):
+def recover_tail(output, result, notation_builder):
+    """Retry notation only when the recognizer clipped a final note to <20 ms."""
+    import pretty_midi
+    duration = float(result.get("duration_seconds") or 0)
+    midi = pretty_midi.PrettyMIDI(BytesIO((output/"melody.mid").read_bytes()))
+    skipped = 0
+    for track in midi.instruments:
+        notes = [n for n in track.notes if not (abs(n.end-duration)<.002 and n.end-n.start<.020)]
+        skipped += len(track.notes)-len(notes)
+        track.notes = notes
+    if not skipped or not any(t.notes for t in midi.instruments):
+        raise ValueError("没有可安全处理的末尾音符")
+    buf = BytesIO()
+    midi.write(buf)
+    beats = [[float(a),int(b),int(n),int(d)] for a,b,n,d in _rows(output/"beat.lab")]
+    labels = lambda kind: [[float(a),float(b),v] for a,b,v in _rows(output/(kind+".lab"))]
+    score, _ = notation_builder(buf.getvalue(), beats, labels("chord"), labels("key"),
+                                labels("structure"), melody_only=True)
+    if not score:
+        raise ValueError("重建谱面失败")
+    atomic_text(output/"score.abc",score)
+    result.update(abc=score,abc_error=None)
+    result["warnings"] = list(result.get("warnings") or []) + [
+        f"转谱末尾有 {skipped} 个不足 20 毫秒的截断音，ABC 副本已略过。原始 MIDI 和识别记录完整保留。"]
+    return buf.getvalue()
+
+
+def align_abc_to_audio(output: Path, result: dict, notation_builder, notation_midi=None):
     """Build the YuE2-compatible constant-tempo ABC on the original audio clock.
 
     SheetSage's notation adds pickup padding and uses a global mean tempo.
@@ -55,7 +82,7 @@ def align_abc_to_audio(output: Path, result: dict, notation_builder):
     original = result.get('abc') or (output/'score.abc').read_text(encoding='utf-8')
     parsed = parse_abc(original)
     bpm = parsed.bpm
-    raw = (output/'melody.mid').read_bytes()
+    raw = notation_midi or (output/'melody.mid').read_bytes()
     midi = pretty_midi.PrettyMIDI(BytesIO(raw))
     notes = [n for t in midi.instruments for n in t.notes]
     duration = max(float(result.get('duration_seconds') or 0), max((n.end for n in notes), default=0))

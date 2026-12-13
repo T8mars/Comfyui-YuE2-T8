@@ -28,6 +28,19 @@
 #assistant-send-dialog { width: min(620px, calc(100vw - 32px)); border: 1px solid #e5cbd7; border-radius: 20px; padding: 28px; color: #17192d; }
 #assistant-send-dialog::backdrop { background: #17192d66; }
 #assistant-send-dialog label { display: block; margin: 12px 0; }
+#assistant-send-dialog h3 { margin: 0; }
+#assistant-send-dialog .toolbar:first-of-type { display: flex; flex-flow: row wrap; gap: 8px 18px; }
+#assistant-send-dialog label.check { display: inline-flex; margin: 0; align-items: center; gap: 5px; min-height: 36px; }
+#assistant-send-dialog input[type="checkbox"] { width: 16px; height: 16px; margin: 0; }
+#assistant-send-dialog .toolbar:last-child { justify-content: flex-end; background: var(--panel); position: sticky; bottom: 0; }
+@media (max-width: 540px), (max-height: 625px) {
+  #assistant-send-dialog { padding: 16px 14px; }
+  #assistant-send-dialog .toolbar { margin: 0; gap: 8px; flex-flow: row wrap; }
+  #assistant-send-dialog .toolbar:first-of-type { gap: 8px; justify-content: space-between; }
+  #assistant-send-dialog p { margin: 10px 0; line-height: 1.45; font-size: 13px; }
+  #assistant-send-dialog .toolbar:last-child { display: grid; grid-template-columns: auto 1fr; padding: 8px 0; }
+  #assistant-send-dialog .toolbar:last-child button { padding-inline: 9px; }
+}
 .assistant-transfer-notice { position: static; display: flex; align-items: center; gap: 16px; margin: 0 0 18px; padding: 16px 22px; max-width: 100%; background: #fff; box-shadow: 0 8px 40px #24274133; border: 1px solid #ddc2cf; border-radius: 14px; }
 .assistant-transfer-notice.hidden { display: none; }
 .assistant-inline-note { padding: 12px 0; }

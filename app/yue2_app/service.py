@@ -20,6 +20,7 @@ from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 
 from . import __version__
+from . import ace_config as ace
 from .config import (
     CACHE,
     CORE_PYTHON,
@@ -253,11 +254,16 @@ class JobStore:
                 status["failed_stage"] = status.get("stage")
                 status.update({"status": "failed", "stage": "failed", "finished_at": time.time(),
                                "error": "服务重启中断了任务，可使用恢复按钮继续已保存的阶段"})
+                if job["kind"] in ace.KINDS:
+                    from .ace_api import reconcile
+                    reconcile(ROOT, directory, status)
                 atomic_json(directory / "status.json", status)
             self.jobs[job["id"]] = status
 
     @staticmethod
     def _summary(kind: str, request: dict) -> str:
+        if kind in ace.KINDS:
+            return "ACE Flash · " + (request.get("style") or {"ace_preview":"乐谱导听","ace_transcribe":"原曲转谱"}.get(kind,"歌曲"))[:150]
         if kind in ASSISTANT_KINDS:
             return "测试 LLM 连接" if request.get("test_connection") else str(request.get("values", {}).get("music_idea", "AI 创作助手"))[:160]
         if kind == "doctor":
@@ -393,7 +399,7 @@ class JobStore:
             active = [job for job in self.jobs.values() if job.get('status') not in TERMINAL]
             if any(job.get('kind') == 'rvc_storage_move' for job in active) or (kind == 'rvc_storage_move' and active):
                 raise ValueError('目录迁移需要独占任务队列，请等待当前任务结束')
-        if kind not in CORE_KINDS | TRANSCRIBE_KINDS | VOICE_KINDS | WORKFLOW_KINDS | ASSISTANT_KINDS | RVC_KINDS | TRAINING_KINDS | MULACOVER_KINDS | MIDI_KINDS:
+        if kind not in CORE_KINDS | TRANSCRIBE_KINDS | VOICE_KINDS | WORKFLOW_KINDS | ASSISTANT_KINDS | RVC_KINDS | TRAINING_KINDS | MULACOVER_KINDS | MIDI_KINDS | ace.KINDS:
             raise ValueError(f"不支持的任务类型：{kind}")
         if not isinstance(request, dict):
             raise ValueError("request 必须是对象")
@@ -403,14 +409,26 @@ class JobStore:
         if local_references:
             request["_local_references"] = local_references
         capabilities = runtime_ready().get("capabilities", {})
+        if kind in ace.KINDS:
+            request["_local_references"] = local_references
+            request = ace.normalize(ROOT, kind, request)
+            if not result_panel:
+                result_panel = ("plan" if kind in {"ace_preview", "ace_plan", "ace_score"} else
+                                "cover" if kind in {"ace_transcribe","ace_cover"} else "create")
         if kind == "rvc_train" and not capabilities.get("rvc_training"):
             raise ValueError("RVC 训练组件或底模尚未安装完整")
         if kind == "rvc_separate" and not capabilities.get("vocal_separation"):
             raise ValueError("人声分离组件或模型尚未安装完整")
         if kind in RVC_KINDS:
             if kind in {"rvc_import", "rvc_separate", "rvc_train"}:
-                from .rvc_projects import get_project, selected_materials
+                from .rvc_projects import get_project, selected_materials, speaker_number
                 project = get_project(ROOT, str(request.get("project_id", "")))
+                if kind == "rvc_import":
+                    sid = speaker_number(request.get("speaker_id", 0))
+                    if sid not in {s["id"] for s in project["speakers"]}:
+                        raise ValueError("素材对应的说话人不存在")
+                    if not request.get("paths") and not str(request.get("folder") or "").strip():
+                        raise ValueError("请先选择音频素材或填写文件夹")
                 if kind == "rvc_train":
                     selected_materials(project)
             result_panel = "voices"
@@ -477,7 +495,11 @@ class JobStore:
                 selected_voice = verify_voice(ROOT, str(voice_request.get('voice_id', '')))
                 if not selected_voice.get('f0', True) and rvc_pitch_shift(voice_request):
                     raise ValueError('所选 RVC 模型未启用音高条件，不支持指定移调')
-                sid = str(int(voice_request.get('speaker_id', 0)))
+                from .rvc_projects import speaker_number
+                from .voice_worker import _number
+                sid = str(speaker_number(voice_request.get('speaker_id', 0)))
+                _number(voice_request, 'index_rate', .75, 0, 1)
+                _number(voice_request, 'protect', .33, 0, .5)
                 if sid not in selected_voice['indices']:
                     raise ValueError('音色中不存在对应的说话人索引')
             if backend in {'seed-vc', 'compare'} and not capabilities.get('voice_conversion'):
@@ -563,7 +585,7 @@ class JobStore:
                 candidate_ids = [(job_id, status.get("status") not in TERMINAL)
                                  for job_id, status in self.jobs.items()
                                  if status.get("status") not in TERMINAL or
-                                 (kind in ASSISTANT_KINDS and client_request_id and status.get("kind") == kind)]
+                                 (kind in ASSISTANT_KINDS | ace.KINDS and client_request_id and status.get("kind") == kind)]
             for existing_id, is_active in candidate_ids:
                 try:
                     existing = json.loads((job_directory(existing_id) / "job.json").read_text(encoding="utf-8"))
@@ -571,6 +593,8 @@ class JobStore:
                     continue
                 same_client_request = bool(client_request_id and existing.get("kind") == kind and
                                            existing.get("client_request_id") == client_request_id)
+                if same_client_request and kind in ace.KINDS and existing.get("request")!=request:
+                    raise ValueError("同一请求编号不能用于不同项目或生成参数，请重新提交")
                 same_payload = is_active and existing.get("kind") == kind and existing.get("request") == request
                 if same_client_request or same_payload:
                     result = self.get(existing_id)
@@ -640,6 +664,9 @@ class JobStore:
                 raise ValueError("只能恢复失败、取消或暂停的任务")
             directory = job_directory(job_id)
             job = json.loads((directory / "job.json").read_text(encoding="utf-8"))
+            if job["kind"] in ace.KINDS:
+                from .ace_api import resume
+                return resume(self, directory, job, status, data)
             if job["kind"] not in {"generate", "reference_cover", "voice_convert", "render_plan", "rvc_train", "rvc_import", "rvc_separate", "rvc_storage_move", "yue2_train", "mulacover_remix", 'midi_extract'}:
                 raise ValueError("这个任务类型暂不支持阶段恢复")
             request = dict(job["request"])
@@ -789,24 +816,29 @@ class JobStore:
 
     def pause(self, job_id: str) -> dict:
         status = self.get(job_id)
-        if status.get("kind") != "yue2_train":
-            raise ValueError("只有 YuE2 歌曲风格训练支持安全暂停")
+        if status.get("kind") not in {"yue2_train"} | (ace.KINDS - {"ace_preview","ace_transcribe"}):
+            raise ValueError("此任务不支持安全暂停")
         if status["status"] == "paused":
             return status
         if status["status"] not in {"queued", "running"}:
-            raise ValueError("这个训练当前不能暂停")
+            raise ValueError("这个任务当前不能暂停")
         directory = job_directory(job_id)
         status_path = directory / "status.json"
-        if status["status"] != "queued":
-            (directory / "pause.requested").touch()
         with json_file_lock(status_path):
             status = json.loads(status_path.read_text(encoding="utf-8"))
             if status.get("status") in TERMINAL:
                 return public_job(status)
             if status["status"] == "queued":
+                if status["kind"] in ace.KINDS:
+                    status["paused_before_start"] = True
                 status.update(status="paused", stage="paused", updated_at=time.time(),
                               finished_at=time.time(), resumable=True)
             else:
+                if status.get("stage")=="ace_export":
+                    raise ValueError("正在导出作品，无法暂停")
+                if status["status"] not in ("running","pausing"):
+                    raise ValueError("任务正在停止，无法暂停")
+                (directory / "pause.requested").touch()
                 status.update(status="pausing", stage="pausing", updated_at=time.time(), resumable=True)
             atomic_json(status_path, status)
         with self.lock:
@@ -852,6 +884,11 @@ class JobStore:
 
     def _promote_completed_result(self, job_id: str, status: dict) -> None:
         """Commit useful outputs to the durable library once per completed job."""
+        if status.get("kind") in ace.KINDS:
+            from .ace_api import promote
+            with self.storage_lock:
+                promote(ROOT, job_directory(job_id), status)
+            return
         if status.get("status") != "complete" or status.get("asset_ids"):
             return
         directory = job_directory(job_id)
@@ -1068,7 +1105,8 @@ class JobStore:
             self.assert_writable()
             if data.get("mode") == "failed_cancelled":
                 filters = data.get("filters", {})
-                if not isinstance(filters, dict) or set(filters) - {"kind", "query", "project_id"}:
+                if (not isinstance(filters, dict) or set(filters) - {"kind", "query", "project_id", "status"}
+                        or filters.get("status", "") not in ("", "failed", "cancelled")):
                     raise ValueError("任务清理筛选无效")
                 ids, offset = [], 0
                 while len(ids) < 500:
@@ -1096,7 +1134,9 @@ class JobStore:
                 elif status.get("status") not in {"complete", "failed", "cancelled"}:
                     reason = "任务正在运行、排队或已暂停，可继续执行"
                 elif job_id in protected:
-                    reason = "当前任务或草稿仍在使用，请先更换相关素材或计划"
+                    reason = ("请先在任务与版本中清理 ACE 续作存档"
+                              if status.get("kind") in ace.KINDS and not status.get("archive_removed")
+                              else "当前任务或草稿仍在使用，请先更换相关素材或计划")
                 try:
                     directory = job_directory(job_id)
                     raw_directory = OUTPUTS / job_id
@@ -1145,6 +1185,11 @@ class JobStore:
             if self.current_id:
                 active.add(self.current_id)
         protected_jobs = set(active)
+        # Generic retention knows nothing about ACE checkpoints, which live outside outputs.
+        for job_id, job in tuple(self.jobs.items()):
+            if job.get("kind") in ace.KINDS and not (job.get("archive_removed") or job.get("resumed_by")):
+                if (OUTPUTS / job_id / "ace-sessions.json").is_file():
+                    protected_jobs.add(job_id)
         protected_uploads: set[str] = set()
         protected_logs = {f"{job_id}.log" for job_id in active}
         requests = []
@@ -1173,9 +1218,9 @@ class JobStore:
     def export(self, job_id: str, requested_destination: str = "") -> Path:
         with self.storage_lock:
             status = self.get(job_id)
-            partial_comparison = (status.get('status') in TERMINAL and
-                                  status.get('result', {}).get('comparison') and
-                                  status.get('result', {}).get('candidates'))
+            result = status.get("result") if isinstance(status.get("result"), dict) else {}
+            partial_comparison = (status.get('status') in TERMINAL and result.get('comparison')
+                                  and result.get('candidates'))
             if status.get("status") != "complete" and not partial_comparison:
                 raise ValueError("只能导出已完成任务的工件")
             source = within(OUTPUTS, job_directory(job_id) / "artifacts")
@@ -1247,7 +1292,7 @@ class JobStore:
         if self.thread is not threading.current_thread():
             self.thread.join(timeout=15)
 
-    def _mark(self, job_id: str, **values) -> None:
+    def _mark(self, job_id: str, **values) -> bool:
         directory = job_directory(job_id)
         status_path = directory / "status.json"
         with json_file_lock(status_path):
@@ -1255,11 +1300,14 @@ class JobStore:
             if status.get("status") in TERMINAL:
                 with self.lock:
                     self.jobs[job_id] = status
-                return
+                return False
+            if values.get("stage")=="starting" and status["status"]!="queued":
+                return False
             status.update(values, updated_at=time.time())
             atomic_json(status_path, status)
         with self.lock:
             self.jobs[job_id] = status
+        return True
 
     def _scheduler(self) -> None:
         while not self.stopping.is_set():
@@ -1292,6 +1340,8 @@ class JobStore:
                     module = "app.yue2_app.assistant_worker"
                     if config["provider"] != "local":
                         secret = CREDENTIALS.get(config["credential_id"], assistant_data.endpoint(config))
+                elif kind in ace.KINDS:
+                    python, module = CORE_PYTHON, "app.yue2_app.ace_worker"
                 elif kind in WORKFLOW_KINDS:
                     python, module = CORE_PYTHON, "app.yue2_app.workflow_worker"
                 elif kind in TRANSCRIBE_KINDS:
@@ -1328,8 +1378,9 @@ class JobStore:
                 log_path = LOGS / f"{job_id}.log"
                 log = log_path.open("ab", buffering=0)
                 flags = getattr(subprocess, "CREATE_NO_WINDOW", 0)
-                self._mark(job_id, status="running", stage="starting", started_at=time.time(),
-                           log=str(log_path), command=command)
+                if not self._mark(job_id, status="running", stage="starting", started_at=time.time(),
+                                  log=str(log_path), command=command):
+                    continue
                 process = subprocess.Popen(command, cwd=ROOT, env=environment, stdout=log, stderr=subprocess.STDOUT,
                                            stdin=subprocess.PIPE if kind in ASSISTANT_KINDS else subprocess.DEVNULL,
                                            creationflags=flags)
@@ -1367,6 +1418,18 @@ class JobStore:
             finally:
                 if log is not None:
                     log.close()
+                # Reconcile after the engine exits and releases its exclusive library lock.
+                if self.jobs.get(job_id,{}).get("kind")=="ace_resume":
+                    try:
+                        from .ace_api import preserve_resume
+                        with self.storage_lock:
+                            latest=self.get(job_id)
+                            if preserve_resume(ROOT,job_directory(job_id),latest):
+                                with self.lock:
+                                    self.jobs[job_id]=latest
+                    except Exception as exc:
+                        with (LOGS/"ace-recovery.log").open("a",encoding="utf-8") as f:
+                            f.write(f"{job_id} {exc}\n")
                 with self.lock:
                     self.current_id, self.current_process = None, None
                 self.pending.task_done()
@@ -1487,7 +1550,9 @@ class Handler(BaseHTTPRequestHandler):
             relative = Path(urllib.parse.unquote("/".join(pieces[4:])))
             directory = job_directory(job_id)
             file = within(directory, directory / relative)
-            if status.get("status") != "complete" and file not in retained_audio_files(status, directory):
+            if (status.get("status") != "complete" and file not in retained_audio_files(status, directory)
+                    and not (status.get("kind") in ace.KINDS and status.get("status") in TERMINAL
+                             and (directory / "artifacts") in file.parents)):
                 return self._error(409, "该音频尚未完成，暂不可读取")
             if not file.is_file():
                 return self._error(404, "文件不存在")
@@ -1495,7 +1560,8 @@ class Handler(BaseHTTPRequestHandler):
             info = {"blob_sha256": f"{stat.st_mtime_ns:x}-{stat.st_size:x}",
                     "mime": mimetypes.guess_type(file.name)[0] or "application/octet-stream"}
         from .workbench_api import stream_file
-        return stream_file(self, file, info, head=head)
+        query = urllib.parse.parse_qs(urllib.parse.urlsplit(self.path).query)
+        return stream_file(self, file, info, head=head, preview=query.get("preview")==["wav"])
 
     def do_GET(self):
         assert STORE is not None
@@ -1504,6 +1570,9 @@ class Handler(BaseHTTPRequestHandler):
         try:
             if not is_loopback_host(self.headers.get("Host", "")):
                 return self._error(403, "Host 必须是本机回环地址")
+            if path.startswith("/api/ace/"):
+                from .ace_api import get
+                return get(self, parsed, STORE, ROOT)
             if path.startswith("/api/workbench/"):
                 assert ASSETS is not None
                 from . import workbench_api
@@ -1608,6 +1677,9 @@ class Handler(BaseHTTPRequestHandler):
                 return self._error(403, "拒绝跨站请求")
             if STORE.updating or updater.update_status(ROOT, __version__).get('state') in updater.ACTIVE_STATES:
                 return self._error(409, '整合包正在更新，请等待升级完成后再提交操作')
+            if path.startswith("/api/ace/"):
+                from .ace_api import post
+                return post(self, parsed, STORE, ROOT)
             if path.startswith("/api/workbench/"):
                 assert ASSETS is not None
                 from . import workbench_api
@@ -1626,6 +1698,8 @@ class Handler(BaseHTTPRequestHandler):
                         return
             if path == "/api/jobs":
                 data = self._body_json()
+                if data.get("kind") == "ace_resume":
+                    raise ValueError("请通过原任务的继续生成按钮恢复 ACE 会话")
                 return self._json(202, STORE.create(
                     data.get("kind", "generate"), data.get("request", {}),
                     source=data.get("source", "api"), client_request_id=data.get("client_request_id"),
@@ -1777,7 +1851,7 @@ class Handler(BaseHTTPRequestHandler):
 
 def main(argv=None) -> int:
     global STORE, ASSETS
-    parser = argparse.ArgumentParser(description="YuE2 本地整合包服务")
+    parser = argparse.ArgumentParser(description="T8 音乐工作室服务")
     parser.add_argument("--host", default="127.0.0.1")
     parser.add_argument("--port", type=int, default=8189)
     args = parser.parse_args(argv)
@@ -1801,7 +1875,7 @@ def main(argv=None) -> int:
     try:
         state_path.write_text(json.dumps({"host": args.host, "port": args.port,
                                           "pid": os.getpid(), "started_at": time.time()}, indent=2), encoding="utf-8")
-        print(f"YuE2 本地整合包：http://{args.host}:{args.port}", flush=True)
+        print(f"T8 音乐工作室：http://{args.host}:{args.port}", flush=True)
         try:
             server.serve_forever(poll_interval=0.25)
         except KeyboardInterrupt:

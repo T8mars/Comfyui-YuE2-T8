@@ -80,6 +80,22 @@ class VoiceAdmission(unittest.TestCase):
         self.assertEqual(saved['semi_tone_shift'], 0)
         self.assertEqual(saved['rvc_pitch_shift'], -12)
 
+    def test_invalid_voice_parameters_rejected_before_queue(self):
+        for field, value in [('diffusion_steps', 6.5), ('semi_tone_shift', 0.1),
+                             ('speaker_id', True), ('speaker_id', 1.7), ('speaker_id', None),
+                             ('index_rate', 1.1), ('protect', -0.1), ('protect', False)]:
+            with self.subTest(field=field, value=value), self.assertRaises(ValueError):
+                self.store.create('voice_convert', {**self.request(), field:value})
+        self.assertFalse(self.store.jobs)
+
+    def test_import_rejects_bad_speaker_before_worker(self):
+        from app.yue2_app.rvc_projects import create_project
+        project = create_project(self.root, '导入验证')
+        for sid in [False, .9, -1, 1, 110, None]:
+            with self.subTest(sid=sid), self.assertRaisesRegex(ValueError, '说话人'):
+                self.store.create('rvc_import', {'project_id':project['id'], 'speaker_id':sid, 'paths':[str(self.audio)]})
+        self.assertFalse(self.store.jobs)
+
     def test_seed_vc_octave_shift_is_validated_and_preserved(self):
         request = {**self.request(), 'backend':'seed-vc', 'semi_tone_shift':-12}
         job = self.store.create('voice_convert', request)

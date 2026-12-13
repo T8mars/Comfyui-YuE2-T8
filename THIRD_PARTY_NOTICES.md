@@ -1,5 +1,11 @@
 # Third-party code notices
 
+## ACE Music V1 Flash
+
+This desktop build includes the offline controller, engine, examples and notation support from [Comfyui-ACE-Music-V1-Flash-T8](https://github.com/T8mars/Comfyui-ACE-Music-V1-Flash-T8), v1.1.14, revision 065c0198. See [LICENSE](vendor/ace_flash/LICENSE), [NOTICE](vendor/ace_flash/NOTICE) and the bundled third-party terms in vendor/ace_flash/licenses. The desktop integration lives in app/yue2_app and app/web. Weights and optional model components retain their respective terms.
+
+## YuE2
+
 The Oobleck VAE and SnakeBeta implementation in `modeling_vae.py` is derived
 from stable-audio-tools commit `a6ae0cdf8b2eb1567a4b42ceadddec3712d99d45`.
 The module hierarchy, weight normalization and activation equations preserve

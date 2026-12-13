@@ -1,0 +1,71 @@
+{
+  "1": {
+    "class_type": "AMF_Load",
+    "inputs": {
+      "models": "auto",
+      "runtime": "transformers",
+      "precision": "bf16",
+      "audio_backend": "auto",
+      "device": "auto",
+      "gpu": 0,
+      "loop_depth": 2,
+      "staged": "on",
+      "low_vram": "auto",
+      "decoder_half": "on",
+      "split_vocab": "auto",
+      "kv_mib": 0,
+      "gpu_share": 0,
+      "audio_gib": 0,
+      "drafter": false,
+      "draft_text": -1,
+      "draft_music": -1,
+      "compile_audio": "off",
+      "load": "on demand"
+    }
+  },
+  "2": {
+    "class_type": "AMF_Generate",
+    "inputs": {
+      "caption": "Warm jazz piano trio, brushed drums, instrumental",
+      "lyrics": "",
+      "duration": 6,
+      "seed": 42,
+      "batch": 1,
+      "write_score": false,
+      "runtime": [
+        "1",
+        0
+      ]
+    }
+  },
+  "3": {
+    "class_type": "PreviewAudio",
+    "inputs": {
+      "audio": [
+        "2",
+        0
+      ]
+    }
+  },
+  "4": {
+    "class_type": "AMF_Export",
+    "inputs": {
+      "session": [
+        "2",
+        5
+      ],
+      "format": "flac",
+      "prefix": "ACE",
+      "metadata": true
+    }
+  },
+  "5": {
+    "class_type": "AMF_Release",
+    "inputs": {
+      "after": [
+        "4",
+        0
+      ]
+    }
+  }
+}

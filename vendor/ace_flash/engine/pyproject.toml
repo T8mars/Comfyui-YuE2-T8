@@ -1,0 +1,118 @@
+[build-system]
+requires = ["setuptools>=68"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "acemusic"
+version = "0.1.0"
+description = "ACE Music V1 Flash: text to full songs with a language model, a DiT and an audio decoder"
+requires-python = ">=3.12"
+# The Python model executor and audio tools. Lower bounds are the versions the
+# release was checked with; nothing older has been tried.
+dependencies = [
+    "numpy>=2.3",
+    "scipy>=1.18",
+    "pyyaml>=6.0",
+    "soundfile>=0.13",
+    "tinytag>=2.3",   # title, description and lyrics tags of uploaded songs (MIT)
+    # One log format for the command line, the service and every model process (MIT).
+    "loguru>=0.7",
+    "transformers>=5.20",
+    "safetensors>=0.8",
+    # The lyrics' language for the DiT when the plan has none (BSD). 0.4 renamed the
+    # constructor used here and no longer knows every training language code.
+    "py3langid>=0.3,<0.4",
+]
+
+[project.optional-dependencies]
+# Apple silicon only; the markers leave this extra empty on Linux and Windows. mlx-dspark
+# is pinned exactly: backend/mlx/sampled_round.py replaces functions inside its sampled
+# decoding round, which a newer release may rearrange.
+mlx = [
+    "mlx>=0.32.5; sys_platform == 'darwin' and platform_machine == 'arm64'",
+    "mlx-lm>=0.32.2; sys_platform == 'darwin' and platform_machine == 'arm64'",
+    "mlx-dspark==0.21.3; sys_platform == 'darwin' and platform_machine == 'arm64'",
+]
+# DiT and audio decoder on CUDA, ROCm or Metal: checked with 2.15 on Metal and 2.14 on
+# CUDA. PyPI has the Metal build for macOS and a CUDA build for Linux. On Windows uv takes
+# the CUDA 13 build from [tool.uv.sources]; with pip, or for ROCm, install the PyTorch
+# build for your device first.
+pytorch = [
+    "torch>=2.14",
+    # Triton kernel for the DiT's gated delta rule on CUDA; Transformers falls back to a
+    # slower PyTorch implementation without it (a 768-frame window: 2.1 s against 1.35 s).
+    "flash-linear-attention>=0.6; sys_platform != 'darwin'",
+    # nanovllm/quant.py reads a pack-quantized checkpoint through compressed-tensors' own
+    # unpacker, so lm-int4, lm-int8 and lm-fp8 need it on this path. The vllm extra gets it
+    # transitively from vLLM, which is why only the backends without vLLM -- AMD on Windows
+    # and any ROCm-like platform driven by --lm-backend nanovllm -- hit the missing import.
+    "compressed-tensors>=0.17",
+]
+# Weight-only 8-bit text encoders in the DiT: 696 MiB of the card for a 0.987 worst-token
+# cosine. Optional: without it the encoders stay in bfloat16 (backend/pytorch/encoder_quant.py).
+encoder-quant = [
+    "bitsandbytes>=0.50",
+]
+# The language model in vLLM, sharing one environment with the audio models.
+# Linux: the official CUDA wheel from PyPI. ROCm needs its own vLLM build
+# (see acemusic/backend/README.md).
+# Windows: PyPI has no vLLM wheel. uv takes a community build for Python 3.13 and CUDA 13
+# from [tool.uv.sources], with the PyTorch release it is linked against. tornado is there
+# because pyzmq needs it under the Windows proactor event loop.
+vllm = [
+    "vllm>=0.34; sys_platform == 'linux'",
+    "vllm==0.33.0; sys_platform == 'win32'",
+    "torch==2.14.0; sys_platform == 'win32'",
+    "torchvision==0.29.0; sys_platform == 'win32'",
+    "torchaudio==2.11.0; sys_platform == 'win32'",
+    "triton-windows==3.8.0.post29; sys_platform == 'win32'",
+    "tornado>=6.1; sys_platform == 'win32'",
+]
+
+[tool.setuptools.packages.find]
+include = ["acemusic*"]
+
+[tool.setuptools.package-data]
+acemusic = [
+    "data/*.json",
+    "profile/suite-v2.json",
+    "profile/suite-v3.json",
+    "profile/reference-20261129.json",
+    "backend/README.md",
+    "backend/pytorch/*.txt",
+    "backend/pytorch/vllm_plugins/*/*",
+]
+
+[tool.pytest.ini_options]
+# The tests import each other as `tests.*` and the CI helpers as `tools.*`.
+testpaths = ["src/tests"]
+pythonpath = ["src", "."]
+
+[tool.ruff]
+# `ruff format .` is the Python style; 120 columns fits the code as it was written.
+line-length = 120
+extend-exclude = ["src/tests/cli/golden", "src/cpp/build", "target"]
+
+[tool.uv]
+# Universal resolution covers only machines the packages publish wheels for: Linux
+# (x86-64 or aarch64), Apple silicon macOS, and Windows x64 on Python 3.13, the one
+# the native vLLM wheel below targets. torch and bitsandbytes (encoder-quant) have
+# no s390x and no Intel-Mac candidates, so resolving those platforms failed the
+# whole lock — including on the machines that do have wheels. Each environment
+# keeps its own Python >=3.12 requirement; only the locked set is narrowed.
+environments = ["(sys_platform == 'linux' and platform_machine != 's390x') or (sys_platform == 'darwin' and platform_machine == 'arm64') or (sys_platform == 'win32' and platform_machine == 'AMD64' and python_version == '3.13')"]
+# vLLM pins apache-tvm-ffi 0.1.11 for Linux only. xgrammar's Windows library does not load
+# with that release, so the universal resolution must not carry it over to Windows.
+constraint-dependencies = ["apache-tvm-ffi>=0.1.16; sys_platform == 'win32'"]
+
+# Windows only: everything else comes from PyPI.
+[tool.uv.sources]
+vllm = { url = "https://github.com/aivrar/vllm-windows-build/releases/download/v0.33.0-win-cu130/vllm-0.33.0-cp313-cp313-win_amd64.whl", marker = "sys_platform == 'win32'" }
+torch = { index = "pytorch-cu130", marker = "sys_platform == 'win32'" }
+torchvision = { index = "pytorch-cu130", marker = "sys_platform == 'win32'" }
+torchaudio = { index = "pytorch-cu130", marker = "sys_platform == 'win32'" }
+
+[[tool.uv.index]]
+name = "pytorch-cu130"
+url = "https://download.pytorch.org/whl/cu130"
+explicit = true

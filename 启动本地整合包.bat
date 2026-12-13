@@ -1,10 +1,10 @@
 @echo off
 setlocal
 "%SystemRoot%\System32\chcp.com" 65001 >nul
-title T8star-Aix - YuE2 Local Studio
+title T8star-Aix - T8 Music Studio
 cd /d "%~dp0"
 echo.
-echo [YuE2] Starting the local studio. Please wait...
+echo [T8 Music Studio] Starting the local studio. Please wait...
 call "%~dp0scripts\windows_powershell.cmd"
 if errorlevel 1 exit /b 6
 "%YUE2_POWERSHELL%" -NoProfile -ExecutionPolicy Bypass -File "%~dp0scripts\start_local.ps1" %*

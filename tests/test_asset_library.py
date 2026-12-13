@@ -56,6 +56,77 @@ class AssetLibraryTest(unittest.TestCase):
         referenced = self.library.get_project(project["id"])["assets"][0]
         self.assertEqual(referenced["revision_id"], original_revision)
 
+    def test_text_edit_updates_fields_together_and_preserves_pinned_version(self):
+        lib = self.library
+        project = lib.create_project("演示")
+        first = lib.create_text(kind="lyrics", title="原名", text="旧内容", tags=["原标签"])
+        asset_id, rev = first["id"], first["current_revision_id"]
+        lib.add_to_project(project["id"], asset_id, revision_id=rev, role="lyrics")
+        edited = lib.create_text(kind="lyrics", asset_id=asset_id, title="新名", text="修订",
+                                 tags=[" 修订版 ", ""], expected_revision_id=rev,
+                                 expected_updated_at=first["updated_at"])
+        self.assertEqual((edited["title"], edited["tags"]), ("新名", ["修订版"]))
+        self.assertEqual(len(edited["revisions"]), 2)
+        self.assertEqual(lib.revision_file(asset_id)[0].read_text(encoding="utf-8"), "修订")
+        self.assertEqual(lib.get_project(project["id"])["assets"][0]["revision_id"], rev)
+        more = lib.create_text(kind="lyrics", asset_id=asset_id, title="新名", text="未指定标签")
+        self.assertEqual(more["tags"], ["修订版"])
+        cleared = lib.create_text(kind="lyrics", asset_id=asset_id, title="新名", text="清空标签", tags=[])
+        self.assertEqual(cleared["tags"], [])
+
+    def test_stale_edit_does_not_write_a_blob_or_change_title(self):
+        lib = self.library
+        first = lib.create_text(kind="lyrics", title="原名", text="一")
+        asset_id, rev = first["id"], first["current_revision_id"]
+        current = lib.create_text(kind="lyrics", title="更新", text="二", asset_id=asset_id)
+        blobs = set(lib.blobs.rglob("*"))
+        with self.assertRaisesRegex(ValueError, "其他窗口"):
+            lib.create_text(kind="lyrics", title="过期", text="三", asset_id=asset_id,
+                            expected_revision_id=rev, parent_revision_id=rev)
+        with self.assertRaisesRegex(ValueError, "其他窗口"):
+            lib.update_asset(asset_id, title="过期", tags=[], expected_revision_id=rev)
+        self.assertEqual(lib.get_asset(asset_id), current)
+        self.assertEqual(set(lib.blobs.rglob("*")), blobs)
+
+    def test_tags_change_rejects_older_metadata_and_content(self):
+        lib = self.library
+        first = lib.create_text(kind="style", title="节奏", text="快板")
+        stamp = first["updated_at"]
+        with patch("app.yue2_app.asset_library._now", return_value=stamp + 1):
+            saved = lib.update_asset(first["id"], tags=["摇滚"], expected_updated_at=stamp)
+        with self.assertRaisesRegex(ValueError, "其他窗口"):
+            lib.create_text(kind="style", title="旧", text="慢板", asset_id=first["id"], expected_updated_at=stamp)
+        with self.assertRaisesRegex(ValueError, "其他窗口"):
+            lib.update_asset(first["id"], tags=["旧"], expected_updated_at=stamp)
+        self.assertEqual(lib.get_asset(first["id"]), saved)
+
+    def test_blob_write_error_rolls_back_whole_edit(self):
+        lib = self.library
+        item = lib.create_text(kind="lyrics", title="原名", text="原文", tags=["保留"])
+        with patch("app.yue2_app.asset_library.os.replace", side_effect=OSError("disk full")):
+            with self.assertRaises(OSError):
+                lib.create_text(kind="lyrics", title="新名", text="新文", tags=[], asset_id=item["id"])
+        self.assertEqual(lib.get_asset(item["id"]), item)
+        self.assertFalse(list(lib.blobs.rglob("*.tmp")))
+
+    def test_literal_search_in_title_and_tags_matches_count(self):
+        lib = self.library
+        target = lib.create_text(kind="style", title="10%!", tags=["!_"], text="一")
+        lib.create_text(kind="style", title="100", tags=["00"], text="二")
+        for query in ["%", "_", "!", "!_", "%!"]:
+            with self.subTest(query=query):
+                self.assertEqual([a["id"] for a in lib.list_assets(query=query)], [target["id"]])
+                self.assertEqual(lib.count_assets(query=query), 1)
+
+    def test_project_pages_use_stable_tie_breaker(self):
+        lib = self.library
+        with patch("app.yue2_app.asset_library._now", return_value=100):
+            ids = [lib.create_project(str(i))["id"] for i in range(7)]
+            lib.update_project(ids.pop(), status="archived")
+        pages = [item["id"] for start in [0, 2, 4, 6] for item in lib.list_projects(2, offset=start)]
+        self.assertEqual(pages, sorted(ids, reverse=True))
+        self.assertEqual(len(lib.list_projects(status="archived")), 1)
+
     def test_text_revision_rejects_parent_from_another_asset(self):
         first = self.library.create_text(kind="lyrics", title="歌词 A", text="第一版")
         second = self.library.create_text(kind="lyrics", title="歌词 B", text="另一首")
@@ -107,6 +178,7 @@ class AssetLibraryTest(unittest.TestCase):
                                                snapshot_id=snapshot["id"], config={"rank": 16})
         self.assertEqual(run["snapshot_id"], snapshot["id"])
         self.assertEqual(run["config"]["rank"], 16)
+        self.assertEqual(run["config"]["default_style"], "warm jazz")
         updated = self.library.update_training_run(run["id"], state="queued", current_job_id="job-1")
         self.assertEqual(updated["state"], "queued")
         self.assertEqual(self.library.list_training_runs("yue2_style")[0]["id"], run["id"])

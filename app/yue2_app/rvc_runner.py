@@ -52,6 +52,9 @@ def main(argv=None):
     parser.add_argument('arguments', nargs=argparse.REMAINDER)
     args = parser.parse_args(argv)
     source = configure(args.root.resolve(), args.assets.resolve(), args.workspace.resolve())
+    if args.stage in {"infer","index"} and os.name=="nt":
+        from app.yue2_app.faiss_paths import enable_worker_paths
+        enable_worker_paths()
     arguments = args.arguments[1:] if args.arguments[:1] == ['--'] else args.arguments
     if args.stage == 'infer':
         # Importing upstream cli changes cwd; restore it before calling main.

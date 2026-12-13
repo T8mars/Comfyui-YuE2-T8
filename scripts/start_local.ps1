@@ -8,7 +8,7 @@ trap {
     Write-Host "错误日志：$(Join-Path $KitRoot 'logs\server.stderr.log')" -ForegroundColor DarkGray
     exit 1
 }
-Write-Host '[YuE2] 正在检查运行环境...' -ForegroundColor Cyan
+Write-Host '[T8 音乐工作室] 正在检查运行环境...' -ForegroundColor Cyan
 $Python = Join-Path $KitRoot 'runtime\python.exe'
 if (-not (Test-Path -LiteralPath $Python)) { throw '尚未安装运行环境，请先双击 安装运行环境.bat。' }
 $env:YUE2_HOME = $KitRoot
@@ -27,15 +27,15 @@ try { $Health = Invoke-RestMethod -Uri "$ServiceUrl/api/health" -TimeoutSec 2 } 
 if ($Health -and $Health.ok -eq $true) {
     $ActualRoot = [IO.Path]::GetFullPath([string]$Health.root).TrimEnd('\')
     if ($ActualRoot -ine $KitRoot.TrimEnd('\')) {
-        if ($NoSwitch) { throw "端口 $Port 已被另一套 YuE2 占用，请选择其他端口。" }
+        if ($NoSwitch) { throw "端口 $Port 已被另一套音乐工作室 占用，请选择其他端口。" }
         $Queued = [int]$Health.queued
         $CurrentJob = $Health.current_job
         if ($CurrentJob -or $Queued -gt 0) {
             $JobId = if ($CurrentJob -and $CurrentJob.id) { [string]$CurrentJob.id } else { '等待中的任务' }
-            throw "另一套 YuE2 正在处理 $JobId，后面还有 $Queued 个排队任务。为避免中断任务，本次没有自动切换；请任务结束后重新启动。"
+            throw "另一套音乐工作室 正在处理 $JobId，后面还有 $Queued 个排队任务。为避免中断任务，本次没有自动切换；请任务结束后重新启动。"
         }
-        Write-Host "[YuE2] 检测到另一套空闲服务：$ActualRoot" -ForegroundColor Yellow
-        Write-Host '[YuE2] 正在安全切换到当前整合包...' -ForegroundColor Cyan
+        Write-Host "[T8 音乐工作室] 检测到另一套空闲服务：$ActualRoot" -ForegroundColor Yellow
+        Write-Host '[T8 音乐工作室] 正在安全切换到当前整合包...' -ForegroundColor Cyan
         $OtherStatePath = Join-Path $ActualRoot 'server.json'
         if (-not (Test-Path -LiteralPath $OtherStatePath)) {
             throw "无法确认另一套服务的进程信息，请在 $ActualRoot 中先运行停止脚本。"
@@ -51,7 +51,7 @@ if ($Health -and $Health.ok -eq $true) {
         }
         & taskkill.exe /PID $OtherPid /T /F | Out-Null
         if ($LASTEXITCODE -ne 0 -and (Get-Process -Id $OtherPid -ErrorAction SilentlyContinue)) {
-            throw "无法停止另一套 YuE2 服务进程 $OtherPid。"
+            throw "无法停止另一套音乐工作室 服务进程 $OtherPid。"
         }
         Remove-Item -LiteralPath $OtherStatePath -Force -ErrorAction SilentlyContinue
         $SwitchDeadline = (Get-Date).AddSeconds(10)
@@ -60,18 +60,18 @@ if ($Health -and $Health.ok -eq $true) {
             $OtherStillRunning = $false
             try { $OtherStillRunning = (Invoke-RestMethod -Uri "$ServiceUrl/api/health" -TimeoutSec 1).ok -eq $true } catch { }
         } while ($OtherStillRunning -and (Get-Date) -lt $SwitchDeadline)
-        if ($OtherStillRunning) { throw '另一套 YuE2 服务未能在 10 秒内停止。' }
-        Write-Host '[YuE2] 已切换，正在启动当前整合包。' -ForegroundColor Green
+        if ($OtherStillRunning) { throw '另一套音乐工作室 服务未能在 10 秒内停止。' }
+        Write-Host '[T8 音乐工作室] 已切换，正在启动当前整合包。' -ForegroundColor Green
     } else {
         if ([string]$Health.version -ne $ExpectedVersion) {
             throw "后台服务版本为 $($Health.version)，当前整合包版本为 $ExpectedVersion。请先运行 停止本地服务.ps1 后重试。"
         }
         $Running = $true
-        Write-Host "[YuE2] 后台服务已在运行，版本 $ExpectedVersion。" -ForegroundColor Green
+        Write-Host "[T8 音乐工作室] 后台服务已在运行，版本 $ExpectedVersion。" -ForegroundColor Green
     }
 }
 if (-not $Running) {
-    Write-Host "[YuE2] 正在启动后台服务，版本 $ExpectedVersion..." -ForegroundColor Cyan
+    Write-Host "[T8 音乐工作室] 正在启动后台服务，版本 $ExpectedVersion..." -ForegroundColor Cyan
     $LogDirectory = Join-Path $KitRoot 'logs'
     New-Item -ItemType Directory -Force $LogDirectory | Out-Null
     foreach ($Name in @('server.stdout.log','server.stderr.log')) {
@@ -100,15 +100,15 @@ if (-not $Running) {
         & taskkill.exe /PID $Process.Id /T /F | Out-Null
         throw '后台服务启动超过 30 秒，请查看 logs\server.stderr.log。'
     }
-    Write-Host '[YuE2] 后台服务已就绪。' -ForegroundColor Green
+    Write-Host '[T8 音乐工作室] 后台服务已就绪。' -ForegroundColor Green
 }
 if (-not $NoBrowser) {
     try {
         Start-Process $ServiceUrl
-        Write-Host '[YuE2] 已请求系统浏览器打开工作室。' -ForegroundColor Green
+        Write-Host '[T8 音乐工作室] 已请求系统浏览器打开工作室。' -ForegroundColor Green
     } catch {
-        Write-Host "[YuE2] 浏览器未能自动打开，请手动访问：$ServiceUrl" -ForegroundColor Yellow
+        Write-Host "[T8 音乐工作室] 浏览器未能自动打开，请手动访问：$ServiceUrl" -ForegroundColor Yellow
     }
 }
-Write-Host "[YuE2] 工作室地址：$ServiceUrl" -ForegroundColor Cyan
+Write-Host "[T8 音乐工作室] 工作室地址：$ServiceUrl" -ForegroundColor Cyan
 exit 0

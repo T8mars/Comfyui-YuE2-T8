@@ -19,10 +19,13 @@ const optionLabels = new Map([
   ['strict','严格遵循'], ['balanced','平衡'], ['creative','自由创作']
 ]);
 const optionLabel = value => optionLabels.get(value) || value;
-const formFields = form => Object.fromEntries([...form.elements].filter(el => el.name).map(el => [el.name, el.type === 'checkbox' ? el.checked : el.type === 'number' ? Number(el.value) : el.value]));
+// Generation budget and loading mode belong to this browser, not individual drafts.
+const sharedGenerationField = el => el.matches?.('[data-generation-memory],[data-generation-loading]');
+const formFields = form => Object.fromEntries([...form.elements].filter(el => el.name && !sharedGenerationField(el)).map(el => [el.name, el.type === 'checkbox' ? el.checked : el.type === 'number' ? Number(el.value) : el.value]));
 function putFields(form, fields) {
   for (const [key, value] of Object.entries(fields || {})) {
-    const el = form.elements.namedItem(key); if (!el) continue;
+    const el = form.elements.namedItem(key); if (!el || sharedGenerationField(el)) continue;
+    clearFieldMessage(el);
     if (el.type === 'checkbox') el.checked = Boolean(value); else el.value = value ?? '';
   }
 }
@@ -42,15 +45,16 @@ function readAssistantResult() {
 }
 function captureDraft(panel) {
   if (panel === 'assistant') return {defaults_version: 2, values: assistantValues(), result: readAssistantResult(), job_id: assistant.job?.id || null, result_edited: assistant.resultEdited, result_job_id: assistant.resultJobId};
-  if (panel === 'create') {const form=formFields($('#create-form')),model=$('#create-form [data-style-model]');if(model?.dataset.pendingModelId)form.style_model_asset_id=model.dataset.pendingModelId;return {form};}
-  if (panel === 'plan') return {form: formFields($('#plan-form')), abc: $('#plan-abc').value,
+  if (panel === 'create') {const form=formFields($('#create-form')),model=$('#create-form [data-style-model]');if(model?.dataset.pendingModelId)form.style_model_asset_id=model.dataset.pendingModelId;return {form, ace:window.aceStudio?.draft(panel)};}
+  if (panel === 'plan') return {ace:window.aceStudio?.draft(panel), form: formFields($('#plan-form')), abc: $('#plan-abc').value,
     exact: $('#plan-exact').checked, plan: planState ? {source: planState.source || 'saved_exact', abc_status: planState.abc_status || null, plan_dir: planState.plan_dir || null, request: planState.request || {}} : null};
-  return {abc: $('#cover-abc').value, lyrics: $('#cover-lyrics').value, style: $('#cover-style').value,
+  return {ace:window.aceStudio?.draft(panel), abc: $('#cover-abc').value, lyrics: $('#cover-lyrics').value, style: $('#cover-style').value,
     seed: $('#cover-seed').value, random_seed: $('#cover-random-seed').checked, last_seed: $('#cover-seed-used').dataset.seed || null,
     mode: $('#cover-mode').value, instrumental: $('#cover').dataset.instrumental === 'true', visible: !$('#cover-review').classList.contains('hidden')};
 }
 function applyDraft(panel, draft) {
   if (!draft || !Object.keys(draft).length) return;
+  window.aceStudio?.restore(panel,draft.ace);
   if (panel === 'assistant') {
     putFields($('#assistant-form'), draft.values);
     assistant.originalLyrics = draft.values?.lyrics || '';
@@ -65,6 +69,7 @@ function applyDraft(panel, draft) {
     putFields($('#plan-form'), draft.form);
     planState = draft.plan || null;
     $('#plan-abc').value = draft.abc || '';
+    showPlanAbcStatus('');
     const imported = planState?.source === 'imported_abc';
     $('#plan-exact').checked = Boolean(draft.exact && !imported);
     $('#plan-exact').disabled = imported;
@@ -73,7 +78,11 @@ function applyDraft(panel, draft) {
     $('#plan-workbench').classList.toggle('hidden', !planState);
     updateInstrumental('plan');
   } else {
-    for (const key of ['abc', 'lyrics', 'style', 'seed']) if (draft[key] !== undefined) $(`#cover-${key}`).value = draft[key];
+    for (const key of ['abc', 'lyrics', 'style', 'seed']) if (draft[key] !== undefined) {
+      const input = $(`#cover-${key}`);
+      clearFieldMessage(input);
+      input.value = draft[key];
+    }
     $('#cover-random-seed').checked = draft.random_seed === true;
     window.setCoverSeedUsed?.(draft.last_seed);
     window.refreshCoverSeedMode?.();
@@ -83,25 +92,85 @@ function applyDraft(panel, draft) {
     updateInstrumental('cover');
   }
 }
-function savePanel(panel, value) {
+const unsavedPanels = new Set();
+function draftNotice(panel,message=''){
+  if(panel==='assistant'){assistantText('#assistant-draft-status',message||'草稿已保存');return;}
+  const parent=$('#'+panel);
+  let node=parent.querySelector('.draft-warning');
+  if(!message){node?.remove();return;}
+  if(!node){
+    node=document.createElement('div');node.className='draft-warning';node.setAttribute('role','alert');
+    const retry=document.createElement('button');retry.type='button';retry.className='ghost compact';retry.textContent='重试保存';
+    retry.onclick=()=>flushPanel(panel);
+    const backup=document.createElement('button');backup.type='button';backup.className='ghost compact';backup.textContent='下载本页草稿';
+    backup.onclick=()=>downloadText('T8-'+panel+'-'+Date.now()+'.json',JSON.stringify(captureDraft(panel),null,2));
+    const reload=document.createElement('button');reload.type='button';reload.className='ghost compact';reload.textContent='载入已保存版本';
+    reload.onclick=async()=>{
+      const project=assistant.projectId,tick=assistant.ticks[panel];
+      if(!await uiConfirm('将用已保存的草稿替换本页编辑。若要保留本页内容，请先取消并下载本页草稿。','载入已保存版本','载入'))return;
+      if(project!==assistant.projectId||tick!==assistant.ticks[panel])return;
+      reload.disabled=true;
+      try{
+        const latest=(await api(draftEndpoint(project)))[panel];
+        if(!latest||latest.error)throw new Error(latest?.error||'未找到已保存版本');
+        if(project!==assistant.projectId||tick!==assistant.ticks[panel]||!node.isConnected)return;
+        clearTimeout(assistant.timers[panel]);delete assistant.timers[panel];
+        resetDraftPanel(panel);applyDraft(panel,latest.draft);assistant.drafts[panel]=latest;
+        assistant.ticks[panel]++;unsavedPanels.delete(panel);node.remove();
+        if(panel==='plan')await checkRestoredPlan();
+      }catch(error){alert('无法载入草稿 · '+error.message);}
+      finally{reload.disabled=false;}
+    };
+    node.append(document.createElement('span'),backup,retry,reload);
+    parent.prepend(node);
+  }
+  const conflict=message.includes('其他页面更新');
+  node.firstChild.textContent=conflict?'草稿未保存 · 其他页面更新了这份草稿。本页编辑仍保留，可先下载备份。':message;
+  node.children[2].hidden=conflict;
+  node.children[3].hidden=!conflict;
+}
+function savePanel(panel, value, leaving=false) {
   if (assistant.drafts[panel]?.error) return Promise.reject(new Error(assistant.drafts[panel].error));
   const snapshot = cloneText(value || captureDraft(panel));
+  const project=assistant.projectId,tick=assistant.ticks[panel];
   const operation = (assistant.queues[panel] || Promise.resolve()).catch(() => {}).then(async () => {
+    if(project!==assistant.projectId) throw new Error('项目已经切换，已停止写入旧草稿');
     const revision = assistant.drafts[panel]?.revision ?? 0;
-    const saved = await assistantPost('/api/assistant/drafts', {panel, project_id: assistant.projectId, revision, draft: snapshot});
+    const body=JSON.stringify({panel, project_id:project, revision, draft:snapshot});
+    const saved=await api('/api/assistant/drafts',{method:'POST',headers:{'Content-Type':'application/json'},
+      body,keepalive:leaving && new Blob([body]).size<60000});
+    if(project!==assistant.projectId)return saved;
     assistant.drafts[panel] = saved;
+    if(tick===assistant.ticks[panel]){
+      unsavedPanels.delete(panel);
+      if(panel!=='assistant')draftNotice(panel);
+    }
     return saved;
   });
   assistant.queues[panel] = operation;
   return operation;
 }
+function flushPanel(panel,leaving=false) {
+  clearTimeout(assistant.timers[panel]);
+  delete assistant.timers[panel];
+  const project=assistant.projectId;
+  return savePanel(panel,undefined,leaving).then(()=>{
+    if(project===assistant.projectId && panel==='assistant') draftNotice(panel);
+  }).catch(error=>{
+    if(project===assistant.projectId)draftNotice(panel,'草稿未保存 · '+error.message);
+  });
+}
 function changedDraft(panel) {
   assistant.ticks[panel]++;
+  unsavedPanels.add(panel);
   clearTimeout(assistant.timers[panel]);
-  assistant.timers[panel] = setTimeout(() => savePanel(panel).then(() => {
-    if (panel === 'assistant') assistantText('#assistant-draft-status', '草稿已保存');
-  }).catch(error => assistantText('#assistant-draft-status', `草稿未保存：${error.message}`)), 650);
+  assistant.timers[panel]=setTimeout(()=>flushPanel(panel),650);
 }
+function flushPendingDrafts(){
+  for (const panel of Object.keys(assistant.timers)) flushPanel(panel,true);
+}
+document.addEventListener('visibilitychange',()=>{if(document.hidden)flushPendingDrafts();});
+window.addEventListener('pagehide',flushPendingDrafts);
 window.assistantDraftRevision = panel => assistant.ticks[panel];
 window.assistantDraftChanged = changedDraft;
 window.assistantCaptureDraft = captureDraft;
@@ -119,6 +188,45 @@ function resetDraftPanel(panel) {
   }
   applyDraft(panel, cloneText(assistant.baselines[panel] || {}));
 }
+async function checkRestoredPlan() {
+  const plan = planState;
+  if (plan?.source !== 'saved_exact') return;
+  const project = assistant.projectId, tick = assistant.ticks.plan;
+  const current = () => planState === plan && project === assistant.projectId && tick === assistant.ticks.plan;
+  let available = false;
+  if (plan.plan_dir) {
+    try {
+      const state = await assistantPost('/api/assistant/check-plan', {plan_dir: plan.plan_dir});
+      if (typeof state?.available !== 'boolean') throw new Error('未返回校验状态');
+      available = state.available;
+    } catch (error) {
+      if (current()) showPlanAbcStatus('原计划暂时无法核实，已保留原设置。请稍后刷新重试。' + error.message, true);
+      return;
+    }
+  }
+  if (!current() || available) return;
+  // Keep the saved reference intact until the user edits the fallback.
+  planState = {...plan, source: 'imported_abc'};
+  $('#plan-exact').checked = false;
+  $('#plan-exact').disabled = true;
+  $('#plan-abc').disabled = false;
+  assistantText('#plan-badge', '原计划不可用 · 可用当前 ABC 重新生成');
+}
+async function flushDrafts(panels) {
+  for (const panel of panels) {
+    clearTimeout(assistant.timers[panel]);
+    delete assistant.timers[panel];
+  }
+  await Promise.all(panels.map(async panel=>{
+    await assistant.queues[panel]?.catch(()=>{});
+    if(unsavedPanels.has(panel))await savePanel(panel);
+  }));
+}
+window.assistantFlushDrafts = async () => {
+  await assistant.startingDone;
+  await assistant.switchQueue.catch(()=>{});
+  await flushDrafts(['create','plan','cover','assistant']);
+};
 async function switchAssistantProject(projectId) {
   await assistant.startingDone;
   projectId = String(projectId || '');
@@ -132,9 +240,10 @@ async function switchAssistantProject(projectId) {
   const panels=['create','plan','cover','assistant'],elements=panels.map(panel=>$(`#${panel}`));
   elements.forEach(element=>element.inert=true);
   try {
-    for (const panel of panels) clearTimeout(assistant.timers[panel]);
-    await Promise.all(panels.map(panel => savePanel(panel)));
+    await flushDrafts(panels);
     const drafts = await api(draftEndpoint(projectId));
+    assistant.undo = null;
+    $('#assistant-transfer-notice').classList.add('hidden');
     assistant.projectId = projectId;
     assistant.queues = {};
     assistant.drafts = drafts;
@@ -145,6 +254,7 @@ async function switchAssistantProject(projectId) {
     for (const panel of panels) {
       resetDraftPanel(panel); applyDraft(panel, drafts[panel]?.draft); assistant.ticks[panel]++;
     }
+    await checkRestoredPlan();
     assistantText('#assistant-draft-status', projectId ? '已切换到当前项目的独立草稿' : '已切换到未归档草稿');
     await restoreAssistantJobForCurrentScope().catch(error=>assistantText('#assistant-progress',`任务状态读取失败：${error.message}，稍后可刷新恢复。`));
   } catch(error) {
@@ -159,13 +269,7 @@ window.assistantSwitchProject = projectId => {
 };
 function updateInstrumental(panel) {
   if (panel === 'cover') {
-    const instrumental = $('#cover').dataset.instrumental === 'true';
-    const backend=$('#voice-backend').value,direct=$('#cover-mode').value==='direct';
-    $('#generate-reference-cover').disabled = instrumental ||
-      (backend!=='rvc'&&!inputHasSource($('#reference-file'))) ||
-      (backend!=='seed-vc'&&!$('#rvc-cover-model').value) ||
-      (direct&&!inputHasSource($('#cover-file')));
-    $('#generate-reference-cover').title = instrumental ? '纯器乐没有可转换的人声，请使用旋律重制' : '';
+    refreshCoverAction();
     return;
   }
   const form = $(`#${panel}-form`);
@@ -176,7 +280,7 @@ function addInstrumentalControl(panel) {
   const form = $(`#${panel}-form`), label = document.createElement('label');
   label.className = 'check wide';
   label.innerHTML = '<input name="instrumental" type="checkbox">纯器乐（允许歌词为空）';
-  form.append(label);
+  form.elements.lyrics.closest('label').after(label);
 }
 function showAssistantResult(result) {
   assistant.resultEdited = false;
@@ -198,7 +302,7 @@ function showAssistantResult(result) {
 }
 function renderAbcState() {
   const labels = {validated: 'ABC 已通过原生格式校验；编辑后需要重新校验。', failed: '已保留模型返回的 ABC，但未通过原生格式校验。仍可原样发送到乐谱计划的 ABC 提示词框，也可以下载、修改或点“重新生成 ABC”。',
-    downstream_yue2: 'ABC 留空：将在目标页面交给 YuE2 规划。', off: '当前选择不用谱面。', pending: 'ABC 已修改，发送前将重新校验。',
+    downstream_yue2: 'ABC 留空：将在目标页面交给 YuE2 规划。', off: '当前选择不用谱面。', pending: 'ABC 已修改，请重新校验。未校验的谱面可先发送到乐谱计划编辑。',
     not_requested: '尚未生成 ABC。'};
   const status = assistant.result?.abc_status || 'not_requested';
   const reason = status === 'failed' ? String(assistant.result?.report?.abc?.error || '').trim().slice(0, 500) : '';
@@ -562,9 +666,27 @@ async function validateAssistantAbc(strip = false, cot) {
   const checked = await assistantPost('/api/assistant/validate-abc', {abc: result.abc, cot: cot || result.cot, strip_chords: strip});
   return checked;
 }
+function transferBusy(dialog, busy, saving = false) {
+  $('#assistant-send-confirm').disabled = busy;
+  dialog.querySelector('button[value=cancel]').disabled = saving;
+  dialog.querySelector('.toolbar').inert = busy;
+  $('#assistant-send-mode').disabled = busy;
+  $('#assistant-send-confirm').textContent = saving ? '正在保存…' : busy ? '正在检查…' : '填入并切换页面';
+}
+const sendDialog = $('#assistant-send-dialog');
+sendDialog.addEventListener('cancel', event => {
+  if (assistant.sending?.saving) event.preventDefault();
+});
+sendDialog.addEventListener('close', () => {
+  if (!sendDialog.open) {
+    assistant.sending = null;
+    transferBusy(sendDialog, false);
+  }
+});
 function prepareTransfer(panel) {
   const r = readAssistantResult(); if (!r) return;
-  assistant.sending = {panel, result: cloneText(r), sourceTick: assistant.ticks.assistant, targetTick: assistant.ticks[panel]};
+  transferBusy(sendDialog, false);
+  assistant.sending = {panel, projectId: assistant.projectId, result: cloneText(r), sourceTick: assistant.ticks.assistant, targetTick: assistant.ticks[panel]};
   const dialog = $('#assistant-send-dialog');
   assistantText('#assistant-send-title', `发送到${{create: '歌曲创作', plan: '乐谱计划', cover: '旋律重制'}[panel]}`);
   for (const name of ['style', 'lyrics', 'abc']) {
@@ -579,7 +701,10 @@ function prepareTransfer(panel) {
   dialog.showModal();
 }
 async function confirmTransfer() {
-  const pending = assistant.sending; if (!pending) return;
+  const pending = assistant.sending;
+  if (!pending || pending.busy || !sendDialog.open) return;
+  pending.busy = true;
+  transferBusy(sendDialog, true);
   const {panel, result: r} = pending, dialog = $('#assistant-send-dialog');
   const selected = name => dialog.querySelector(`[name=${name}]`).checked && !dialog.querySelector(`[name=${name}]`).disabled;
   const before = captureDraft(panel), after = cloneText(before);
@@ -591,6 +716,7 @@ async function confirmTransfer() {
     if (selected('abc')) abc = r.abc_status === 'validated'
       ? (await assistantPost('/api/assistant/validate-abc', {abc: r.abc, cot: mode, strip_chords: panel === 'cover'})).abc
       : r.abc;
+    if (!dialog.open || assistant.sending !== pending || assistant.projectId !== pending.projectId) return;
     if (panel === 'cover') {
       if (selected('style')) after.style = r.style;
       if (selected('lyrics')) { after.lyrics = r.lyrics; after.instrumental = r.instrumental && !r.lyrics.trim(); }
@@ -600,7 +726,7 @@ async function confirmTransfer() {
     } else {
       if (selected('style')) after.form.style = r.style;
       if (selected('lyrics')) { after.form.lyrics = r.lyrics; after.form.instrumental = r.instrumental && !r.lyrics.trim(); }
-      after.form.cot = mode;
+      if (panel === 'plan' || selected('lyrics')) after.form.cot = mode;
       if (panel === 'plan') {
         if (abc !== null) { after.abc = abc; after.exact = false; after.plan = {source: 'imported_abc', abc_status: r.abc_status, request: {style: after.form.style, lyrics: after.form.lyrics, cot: mode}}; }
         else if (after.plan) { after.exact = false; after.plan.source = 'imported_abc'; }
@@ -608,10 +734,14 @@ async function confirmTransfer() {
     }
     if (assistant.ticks.assistant !== pending.sourceTick || assistant.ticks[panel] !== pending.targetTick) throw new Error('内容已发生变化，请关闭后重新发送，避免覆盖新编辑');
     clearTimeout(assistant.timers[panel]);
+    delete assistant.timers[panel];
+    pending.saving = true;
+    transferBusy(dialog, true, true);
     await savePanel(panel, after);
+    if (assistant.projectId !== pending.projectId) return;
     if (assistant.ticks[panel] !== pending.targetTick) { await savePanel(panel); throw new Error('目标页在发送期间有新编辑，已保留新编辑，请重新发送'); }
     applyDraft(panel, after); assistant.ticks[panel]++;
-    assistant.undo = {panel, before, tick: assistant.ticks[panel]};
+    assistant.undo = {panel, before, projectId: pending.projectId, tick: assistant.ticks[panel]};
     dialog.close(); $(`.tab[data-tab=${panel}]`).click();
     const target = panel === 'cover' ? $('#cover-review') : panel === 'plan' && abc ? $('#plan-workbench') : $(`#${panel}-form`);
     const notice = $('#assistant-transfer-notice');
@@ -619,7 +749,12 @@ async function confirmTransfer() {
     notice.classList.remove('hidden');
     notice.querySelector('span').textContent = '已填入草稿，尚未开始生成音频。';
     notice.scrollIntoView({behavior: 'smooth', block: 'nearest'});
-  } catch (error) { assistantText('#assistant-send-details', error.message); }
+  } catch (error) {
+    if (assistant.sending === pending && dialog.open) assistantText('#assistant-send-details', error.message);
+  } finally {
+    pending.busy = pending.saving = false;
+    if (assistant.sending === pending) transferBusy(dialog, false);
+  }
 }
 function downloadText(name, text) {
   const url = URL.createObjectURL(new Blob([text], {type: 'text/plain;charset=utf-8'}));
@@ -686,17 +821,12 @@ async function initAssistant() {
     for (const panel of ['create', 'plan', 'cover', 'assistant']) applyDraft(panel, drafts[panel]?.draft);
     const draftErrors = Object.entries(drafts).filter(([, draft]) => draft.error);
     if (draftErrors.length) assistantText('#assistant-draft-status', draftErrors.map(([panel, draft]) => `${panel}：${draft.error}`).join('；'));
-    if (planState?.source === 'saved_exact' && planState.plan_dir) {
-      const state = await assistantPost('/api/assistant/check-plan', {plan_dir: planState.plan_dir}).catch(() => ({available: false}));
-      if (!state.available) {
-        planState.source = 'imported_abc'; $('#plan-exact').checked = false; $('#plan-exact').disabled = true; $('#plan-abc').disabled = false;
-        assistantText('#plan-badge', '原计划不可用 · 可用当前 ABC 重新生成');
-        await savePanel('plan');
-      }
-    }
+    await checkRestoredPlan();
     for (const panel of ['create', 'plan', 'cover', 'assistant']) {
       $(`#${panel}`).addEventListener('input', event => {
-        if (event.target.closest('#assistant-config-form') || event.target.type === 'file') return;
+        if (event.target.closest('#assistant-config-form') || event.target.type === 'file' || sharedGenerationField(event.target)) return;
+        // Conversion controls are local. They are not in the saved melody draft.
+        if (panel === 'cover' && event.target.closest('.creation-options')) return;
         if (event.target.type === 'checkbox' && event.target.id !== 'cover-random-seed') updateInstrumental(panel);
         if (panel === 'cover' && event.target.id === 'cover-lyrics' && event.target.value.trim()) { $('#cover').dataset.instrumental = 'false'; updateInstrumental('cover'); }
         if (panel === 'assistant') {
@@ -737,17 +867,50 @@ $('#assistant-compose-abc').onclick = () => {
   startAssistant(false, true);
 };
 $('#assistant-save-draft').onclick = () => savePanel('assistant').then(() => assistantText('#assistant-draft-status', '草稿已保存')).catch(error => assistantText('#assistant-draft-status', error.message));
-$('#assistant-validate').onclick = async () => { const revision = assistant.ticks.assistant; try { await validateAssistantAbc(); if (assistant.ticks.assistant !== revision) throw new Error('校验期间内容有修改，请重新校验当前 ABC'); assistant.result.abc_status = 'validated'; renderAbcState(); changedDraft('assistant'); } catch (error) { if (assistant.result) { assistant.result.abc_status = 'failed'; assistant.result.report ||= {}; assistant.result.report.abc ||= {}; assistant.result.report.abc.error = error.message; renderAbcState(); changedDraft('assistant'); } } };
+$('#assistant-validate').onclick = async () => {
+  const button = $('#assistant-validate'), result = assistant.result;
+  if (button.disabled || !result) return;
+  const project = assistant.projectId, abc = $('#assistant-result-abc').value;
+  const current = () => assistant.projectId === project && assistant.result === result && $('#assistant-result-abc').value === abc;
+  button.disabled = true;
+  const label = button.textContent;
+  button.textContent = '正在校验…';
+  try {
+    await validateAssistantAbc();
+    if (!current()) return;
+    result.abc_status = 'validated';
+    if (result.report?.abc) delete result.report.abc.error;
+  } catch (error) {
+    if (!current()) return;
+    result.abc_status = 'failed';
+    result.report ||= {};
+    result.report.abc ||= {};
+    result.report.abc.error = error.message;
+  } finally {
+    button.disabled = false;
+    button.textContent = label;
+  }
+  renderAbcState();
+  changedDraft('assistant');
+};
 $$('[data-assistant-send]').forEach(button => button.onclick = () => prepareTransfer(button.dataset.assistantSend));
 $('#assistant-send-confirm').onclick = confirmTransfer;
 $('#assistant-dismiss').onclick = () => $('#assistant-transfer-notice').classList.add('hidden');
-$('#assistant-undo').onclick = async () => { const undo = assistant.undo; if (!undo) return; try {
+$('#assistant-undo').onclick = async () => {
+  const undo = assistant.undo, button = $('#assistant-undo');
+  if (button.disabled || !undo || undo.projectId !== assistant.projectId) return;
+  button.disabled = true;
+  try {
   if (assistant.ticks[undo.panel] !== undo.tick) throw new Error('填入后已有新编辑，不能覆盖。请手动恢复需要的字段。');
   await savePanel(undo.panel, undo.before);
+  if (assistant.undo !== undo || assistant.projectId !== undo.projectId) return;
   if (assistant.ticks[undo.panel] !== undo.tick) { await savePanel(undo.panel); throw new Error('撤销期间有新编辑，已保留新编辑；没有覆盖。'); }
   applyDraft(undo.panel, undo.before); assistant.ticks[undo.panel]++;
   assistant.undo = null; $('#assistant-transfer-notice').classList.add('hidden');
-} catch (error) { $('#assistant-transfer-notice span').textContent = error.message; } };
+  } catch (error) {
+    if (assistant.undo === undo) $('#assistant-transfer-notice span').textContent = error.message;
+  } finally { button.disabled = false; }
+};
 $('#assistant-download').onclick = () => { const r = readAssistantResult(); if (!r) return; const request = {style: r.style, lyrics: r.lyrics, cot: r.cot, seed: assistantValues().yue2_seed}; if (r.abc && r.abc_status === 'validated') request.abc = r.abc;
   downloadText('YuE2-creation.txt', `曲风\n${r.style}\n\n歌词\n${r.lyrics}\n`); downloadText('YuE2-request.json', JSON.stringify(request, null, 2)); };
 $('#assistant-download-abc').onclick = () => { const r = readAssistantResult(); if (r?.abc) downloadText('score.abc', r.abc); };

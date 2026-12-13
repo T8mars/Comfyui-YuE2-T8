@@ -1,0 +1,65 @@
+.ace-hidden {display:none!important}
+.ace-block,.ace-output {min-width:0;margin:0 0 16px}
+.ace-block {border:1px solid var(--line);border-radius:14px;padding:16px;background:var(--panel-soft);color:var(--text)}
+#ace-settings {padding:16px 18px 0}
+.ace-top,.ace-line,.ace-take {display:flex;align-items:center;gap:12px;flex-wrap:wrap}
+.ace-top>label:first-child {flex:1 1 150px;max-width:260px}
+.ace-top>b {margin-right:auto}
+.ace-state {font-size:12px;font-weight:600;color:#156658;flex:1;min-width:120px}
+.ace-state.bad {color:#944412}
+.ace-grid {display:grid;gap:14px;grid-template-columns:repeat(auto-fit,minmax(min(155px,100%),1fr));margin:14px 0}
+.ace-grid label,.ace-block select,.ace-block input {min-width:0}
+.ace-block .check input,.ace-dialog .check input {width:auto}
+.ace-block details,.ace-output details,.ace-output .toolbar,.ace-line {margin-top:10px}
+.ace-block summary,.ace-output summary {cursor:pointer;font-weight:600;color:var(--accent-strong)}
+.ace-take img {width:72px;height:72px;object-fit:cover;border-radius:10px}
+.ace-output img.ace-sheet {width:100%;max-height:620px;object-fit:contain;background:white}
+.ace-output audio,.ace-dialog audio,.ace-dialog select {width:100%;margin:10px 0}
+.ace-output p,.ace-block p {margin:6px 0;overflow-wrap:anywhere}
+.ace-output pre,.ace-block pre,.ace-dialog pre {background:var(--bg);max-height:230px;overflow:auto;color:var(--text);padding:12px;white-space:pre-wrap;overflow-wrap:anywhere}
+.ace-dialog {max-width:680px;width:calc(100% - 32px);max-height:88vh;border:1px solid var(--line);padding:22px;border-radius:18px;color:var(--text);background:var(--panel);box-shadow:var(--shadow)}
+.ace-dialog header {margin-bottom:16px;justify-content:space-between}
+.ace-dialog::backdrop {background:rgba(18,28,51,.4)}
+.ace-dialog select[size] {height:160px}
+.ace-dialog textarea {width:100%}
+.ace-dialog option {padding:4px}
+.ace-dialog select[size] option {white-space:normal;overflow-wrap:anywhere}
+.ace-output .toolbar,.ace-dialog .toolbar {display:flex;flex-wrap:wrap;gap:8px}
+#ace-score-source {display:flex;gap:10px;flex-wrap:wrap}
+#ace-cover-button {margin-bottom:10px}
+.ace-output [data-live-frame] {font-variant-numeric:tabular-nums;color:var(--muted)}
+.ace-output .ace-line {border-top:1px solid var(--line);padding-top:10px}
+.ace-output .ace-line>span {flex:1 1 205px}
+.ace-output .ace-take>div {min-width:0;flex:1 1 160px}
+.ace-output, .ace-output small, .ace-output strong, .ace-output .ace-top {overflow-wrap:anywhere}
+.ace-output .toolbar>* {max-width:100%;white-space:normal}
+.ace-output .toolbar:empty,.ace-output p:empty,.ace-dialog [hidden]{display:none!important}
+.ace-dialog .ace-top {position:sticky;top:0;background:var(--panel);padding-bottom:10px;z-index:2}
+.ace-dialog {padding-top:0;scroll-padding-top:64px;overflow:auto}
+.ace-dialog .ace-top {padding-top:16px}
+.ace-dialog button:disabled {opacity:.55;cursor:not-allowed}
+.ace-issue {color:var(--danger,#aa3447);font-size:13px;line-height:1.6;overflow-wrap:anywhere}
+.ace-issue:empty {display:none}
+.ace-block .ace-top>button {margin-left:auto}
+#ace-cover-tools {margin-top:16px}
+#ace-cover-tools .ace-block::before {content:"ACE 按谱改编";font-weight:700;display:block;margin-bottom:12px}
+.ace-settings-busy {cursor:progress}
+@media(max-width:1024px){
+  .studio-sidebar {right:74px;padding-right:14px;scroll-padding:0 12px}
+  .studio-sidebar::after {display:none}
+  .studio-brand,.studio-sidebar .sidebar-group,.brand-mark {flex:none}
+  .studio-brand b {white-space:nowrap}
+  .mobile-workspace-menu {box-shadow:0 0 0 9px var(--panel-soft)}
+  .panel .results,.panel .workbench,.panel .ace-block {scroll-margin-top:86px}
+}
+@media(max-width:560px){
+  .ace-block .ace-top>label:first-child {flex-basis:100%;max-width:100%}
+  .ace-block .ace-top .ace-state {min-width:0;flex:1 1 120px;line-height:1.55}
+  .ace-dialog {padding:0 14px 14px}
+  .ace-dialog header.ace-top {flex-wrap:nowrap}
+  .ace-output .ace-take img {width:54px;height:54px}
+  .ace-grid input,.ace-grid select,.ace-block textarea,.ace-dialog input {max-width:100%}
+  .ace-output .toolbar>button,.ace-output .toolbar>a {flex:1 1 auto;justify-content:center;text-align:center}
+  .history-card .ace-output {box-shadow:none;margin-bottom:8px;padding:12px}
+}
+@media(max-width:560px){.ace-grid {gap:10px}.ace-block{padding:12px}.ace-top>label:first-child{max-width:100%}.ace-top{gap:8px}.ace-output .toolbar>*{white-space:normal}}

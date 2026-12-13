@@ -1,0 +1,17 @@
+ComfyUI ACE Music Flash
+ACE Music https://acemusic.ai
+
+This integration includes the Python engine, CLI model fixture,
+and environment lock from ACE-Music/ACE-Music-V1-Flash at
+54cc0996633b726a1d01c7cec9e05816ef9b758e under Apache License 2.0.
+Upstream attribution and third-party terms are in licenses/ACKNOWLEDGEMENTS.md,
+engine/LICENSE, and engine/acemusic/backend/pytorch/.
+The host extension, process supervision, local store, ComfyUI routes and workflow
+adapters are separate integration code.
+The bundled sources include local changes for deferred warmup, bounded mastering,
+Qwen cache handling, SDPA defaults, notation repair, audio input validation and resampling, legacy checkpoint recovery
+and bundled test workers.
+
+ACE Music v1 Flash is licensed under the ACE Music v1 Flash Community License Agreement, Copyright © 2026 TimeDomain, Inc. All Rights Reserved.
+See licenses/ACE-Music-Community.txt. Model weights are obtained separately.
+Optional SheetSage2 and MERT-v2-FullSong weights are CC BY-NC 4.0.

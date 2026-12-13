@@ -37,9 +37,53 @@ def parse_byte_range(value: str, size: int) -> tuple[int, int] | None:
     return start, end
 
 
-def stream_file(handler, path: Path, info: dict, *, head: bool = False) -> None:
-    size = path.stat().st_size
-    etag = f'"sha256-{info["blob_sha256"]}"'
+def _wav_slice(audio, header, start, count):
+    """Yield the requested bytes of a virtual PCM WAV, including unaligned ranges."""
+    if start < len(header):
+        prefix = header[start:start + count]
+        yield prefix
+        count -= len(prefix)
+        start += len(prefix)
+    if count <= 0:
+        return
+    width = audio.channels * 2
+    frame, skip = divmod(start - len(header), width)
+    audio.seek(frame)
+    while count:
+        frames = min(65536, (count + skip + width - 1) // width)
+        pcm = bytes(audio.buffer_read(frames, dtype='int16'))
+        block = pcm[skip:skip + count]
+        if not block:
+            raise OSError("音频试听数据不完整")
+        yield block
+        count -= len(block)
+        skip = 0
+
+
+def stream_file(handler, path: Path, info: dict, *, head: bool = False, preview: bool = False) -> None:
+    mime = info.get("mime") or mimetypes.guess_type(path.name)[0] or "application/octet-stream"
+    # Small FLAC files may fail to seek near EOF in Chromium. Keep original downloads intact.
+    if preview and (mime.lower() in {"audio/flac", "audio/x-flac"} or path.suffix.lower()==".flac"):
+        import struct
+        import soundfile as sf
+        try:
+            audio = sf.SoundFile(str(path))
+        except (OSError, RuntimeError, ValueError):
+            audio = None
+        if audio is not None:
+            with audio:
+                width = audio.channels * 2
+                length = audio.frames * width
+                if audio.format=="FLAC" and 0 < length <= 0xffffffff - 36 and audio.channels in (1, 2):
+                    header = struct.pack("<4sI4s4sIHHIIHH4sI", b"RIFF", length + 36, b"WAVE", b"fmt ", 16,
+                                         1, audio.channels, audio.samplerate, audio.samplerate * width,
+                                         width, 16, b"data", length)
+                    return _send_range(handler, path, length + len(header), "audio/wav",
+                                       f'"pcm16-{info["blob_sha256"]}"', head, audio, header)
+    return _send_range(handler, path, path.stat().st_size, mime, f'"sha256-{info["blob_sha256"]}"', head)
+
+
+def _send_range(handler, path, size, mime, etag, head, audio=None, header=None):
     request_range = handler.headers.get("Range", "")
     if_range = handler.headers.get("If-Range", "")
     if if_range and if_range != etag:
@@ -55,7 +99,7 @@ def stream_file(handler, path: Path, info: dict, *, head: bool = False) -> None:
         return
     start, end = selected if selected else (0, size - 1)
     handler.send_response(206 if selected else 200)
-    handler.send_header("Content-Type", info.get("mime") or mimetypes.guess_type(path.name)[0] or "application/octet-stream")
+    handler.send_header("Content-Type", mime)
     handler.send_header("Content-Length", str(end - start + 1))
     handler.send_header("Accept-Ranges", "bytes")
     handler.send_header("ETag", etag)
@@ -67,6 +111,10 @@ def stream_file(handler, path: Path, info: dict, *, head: bool = False) -> None:
         return
     remaining = end - start + 1
     try:
+        if audio is not None:
+            for chunk in _wav_slice(audio, header, start, remaining):
+                handler.wfile.write(chunk)
+            return
         with path.open("rb") as stream:
             stream.seek(start)
             while remaining:
@@ -212,14 +260,16 @@ def get(handler, parsed, library: AssetLibrary, *, head: bool = False) -> bool:
             revision_id = query.get("revision_id", [""])[0]
             if pieces[5] == "content":
                 source, info = library.revision_file(pieces[4], revision_id)
-                stream_file(handler, source, info, head=head)
+                stream_file(handler, source, info, head=head, preview=query.get("preview")==["wav"])
             else:
                 handler._json(200, waveform(library, pieces[4], revision_id,
                                             _query_integer(query, "bins", 720, minimum=16, maximum=4096)))
             return True
     if path == "/api/workbench/projects":
         handler._json(200, {"projects": library.list_projects(
-            int(query.get("limit", ["100"])[0]), query.get("status", ["active"])[0])})
+            _query_integer(query, "limit", 100, minimum=1, maximum=500),
+            query.get("status", ["active"])[0],
+            _query_integer(query, "offset", 0, minimum=0, maximum=10_000_000))})
         return True
     if path.startswith("/api/workbench/projects/"):
         pieces = path.split("/")
@@ -334,7 +384,8 @@ def post(handler, parsed, library: AssetLibrary, root: Path, *, protected_assets
         data = handler._body_json(4 * 1024 * 1024 + 128 * 1024)
         handler._json(201, library.create_text(
             kind=str(data.get("kind", "")), title=str(data.get("title", "")), text=str(data.get("text", "")),
-            tags=data.get("tags", []), rights=data.get("rights", {}), provenance=data.get("provenance", {}),
+            tags=data.get("tags"), rights=data.get("rights", {}), provenance=data.get("provenance", {}),
+            expected_revision_id=data.get("expected_revision_id"), expected_updated_at=data.get("expected_updated_at"),
             asset_id=data.get("asset_id") or None, parent_revision_id=data.get("parent_revision_id") or None,
         ))
         return True
@@ -342,7 +393,9 @@ def post(handler, parsed, library: AssetLibrary, root: Path, *, protected_assets
         asset_id = path.split("/")[4]
         data = handler._body_json(128 * 1024)
         handler._json(200, library.update_asset(asset_id, title=data.get("title"), tags=data.get("tags"),
-                                                status=data.get("status")))
+                                                status=data.get("status"),
+                                                expected_revision_id=data.get("expected_revision_id"),
+                                                expected_updated_at=data.get("expected_updated_at")))
         return True
     if path == "/api/workbench/projects":
         data = handler._body_json(128 * 1024)

@@ -9,7 +9,7 @@ internal static class YuE2Launcher
     private static int Main(string[] args)
     {
         Console.OutputEncoding = Encoding.UTF8;
-        Console.Title = "T8star-Aix - YuE2 本地整合包";
+        Console.Title = "T8star-Aix - T8 音乐工作室";
 
         bool noPause = HasArgument(args, "--no-pause") || Console.IsInputRedirected;
         bool noBrowser = HasArgument(args, "--no-browser");
@@ -30,7 +30,7 @@ internal static class YuE2Launcher
         string runtime = Path.Combine(kitRoot, "runtime", "python.exe");
 
         Console.WriteLine();
-        Console.WriteLine("YuE2-T8 本地整合包启动器");
+        Console.WriteLine("T8 音乐工作室 · YuE2 / ACE Flash");
         Console.WriteLine("制作者 By B站UP主:T8star-Aix");
         Console.WriteLine();
 
@@ -43,7 +43,7 @@ internal static class YuE2Launcher
         if (powerShell == null)
             return Finish(6, "[启动失败] 找不到 Windows PowerShell 系统组件（Windows\\System32\\WindowsPowerShell\\v1.0\\powershell.exe）。请修复系统组件后重试；不需要修改 PATH 或重新下载音乐模型。", noPause);
 
-        Console.WriteLine("[YuE2] 正在启动本地工作室，请稍候...");
+        Console.WriteLine("[T8 Studio] 正在启动本地工作室，请稍候...");
         ProcessStartInfo startInfo = new ProcessStartInfo();
         startInfo.FileName = powerShell;
         startInfo.Arguments = "-NoProfile -ExecutionPolicy Bypass -File \"" + script + "\"" + (noBrowser ? " -NoBrowser" : "") + " -Port " + port + (noSwitch ? " -NoSwitch" : "");

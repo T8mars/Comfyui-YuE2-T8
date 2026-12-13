@@ -6,7 +6,9 @@
   const melodyInput = $('#remix-melody-midi'), chordInput = $('#remix-chord-midi'), drumInput = $('#remix-drum-midi');
   const button = $('#remix-button'), status = $('#remix-model-status');
   const preview = $('#remix-preview'), player = preview.querySelector('audio');
-  let previewUrl = '', modelsReady = false;
+  let previewUrl = '', modelsReady = false, submitting = false, sourceRevision = 0;
+  const midiInputs = [melodyInput, chordInput, drumInput];
+  const sharedFields = [...form.querySelectorAll('[data-generation-memory],[data-generation-loading]')];
 
   function draftKey() { return `remix-draft:${String(window.workbenchProjectId?.() || '__global__')}`; }
   function saveDraft() {
@@ -27,8 +29,11 @@
     if (values.style_mode === undefined && ['topic','genre','instrument','mood'].some(key=>values[key])) styleMode.value = 'custom';
   }
   function switchProjectDraft() {
-    for (const input of [audioInput, melodyInput, chordInput, drumInput]) clearLocalInputReference(input);
+    sourceRevision++;
+    for (const input of [audioInput, ...midiInputs]) clearLocalInputReference(input);
+    const shared = sharedFields.map(field => field.value);
     form.reset();
+    sharedFields.forEach((field, index) => field.value = shared[index]);
     restoreDraft();
     updateStyleMode();
     updateSourceMode();
@@ -48,7 +53,7 @@
       : '不额外指定流派、乐器或情绪；参考歌曲提供旋律、和弦与鼓点条件，生成结果仍可能改变原编曲和音色。';
   }
   function updateButtonState() {
-    if (!button.dataset.jobId) button.disabled = !modelsReady || !sourceReady();
+    if (!button.dataset.jobId) button.disabled = submitting || !modelsReady || !sourceReady();
   }
   function updateSourceMode() {
     const audio = mode.value === 'audio';
@@ -56,16 +61,17 @@
     $('#remix-midi-source').classList.toggle('hidden', audio);
     audioInput.disabled = !audio;
     for (const input of [melodyInput, chordInput, drumInput]) input.disabled = audio;
-    melodyInput.required = chordInput.required = !audio;
+    for (const input of midiInputs) showMidiSource(input);
     saveDraft(); updateButtonState();
   }
   function updatePreview() {
     if (previewUrl) URL.revokeObjectURL(previewUrl);
     const file = audioInput.files[0], local = localInputReference(audioInput), present = Boolean(file || local);
     preview.classList.toggle('hidden', !present);
+    preview.querySelector('b').textContent = present ? '参考歌曲 · ' + (file?.name || audioInput.dataset.localName || '本地音频') : '参考歌曲试听';
     $('#remix-drop-zone').classList.toggle('hidden', present);
     if (file) { previewUrl = URL.createObjectURL(file); player.src = previewUrl; }
-    else if (local && audioInput.dataset.localPreview) { player.src = audioInput.dataset.localPreview; player.load(); previewUrl = ''; }
+    else if (local && audioInput.dataset.localPreview) { player.src = studioPreviewUrl(audioInput.dataset.localPreview); player.load(); previewUrl = ''; }
     else { player.removeAttribute('src'); player.load(); previewUrl = ''; }
     updateButtonState();
   }
@@ -82,6 +88,40 @@
     updateButtonState();
   }
 
+  function showMidiSource(input) {
+    const selected = inputHasSource(input);
+    input.required = !input.disabled && input !== drumInput && !localInputReference(input);
+    input.classList.toggle('hidden', selected);
+    const detail = input.closest('.remix-track').querySelector('.remix-track-detail');
+    detail.classList.toggle('hidden', !selected);
+    detail.querySelector('span').textContent = input.files[0]?.name || input.dataset.localName || '';
+  }
+  for (const input of midiInputs) {
+    const label = input.closest('label'), track = document.createElement('div');
+    const name = label.textContent.trim();
+    track.className = 'remix-track';
+    label.before(track);
+    track.append(label);
+    const detail = document.createElement('div');
+    detail.className = 'remix-track-detail hidden';
+    detail.innerHTML = '<span role="status"></span><div><button type="button" class="ghost compact">更换</button><button type="button" class="ghost compact">移除</button></div>';
+    track.append(detail);
+    const [replace, clear] = detail.querySelectorAll('button');
+    replace.setAttribute('aria-label', '更换' + name);
+    clear.setAttribute('aria-label', '移除' + name);
+    clear.dataset.clearMidi = input.id.split('-')[1];
+    replace.onclick = () => input.click();
+    clear.onclick = () => {
+      input.value = '';
+      input.dispatchEvent(new Event('change', {bubbles: true}));
+      input.focus();
+    };
+    input.onchange = () => { clearLocalInputReference(input); showMidiSource(input); updateButtonState(); };
+    input.addEventListener('local-source-change', () => { showMidiSource(input); updateButtonState(); });
+  }
+  for (const input of [mode, audioInput, ...midiInputs]) {
+    for (const event of ['change', 'local-source-change']) input.addEventListener(event, () => sourceRevision++);
+  }
   restoreDraft(); updateStyleMode(); updateSourceMode(); updatePreview(); refreshModelState();
   window.mulacoverSaveDraft = saveDraft;
   window.mulacoverRestoreDraft = switchProjectDraft;
@@ -89,17 +129,16 @@
   styleMode.onchange = () => { updateStyleMode(); saveDraft(); };
   audioInput.onchange = () => { clearLocalInputReference(audioInput); updatePreview(); };
   audioInput.addEventListener('local-source-change', updatePreview);
-  for (const input of [melodyInput, chordInput, drumInput]) {
-    input.onchange = () => { clearLocalInputReference(input); updateButtonState(); };
-    input.addEventListener('local-source-change', updateButtonState);
-  }
   $('#remix-replace').onclick = () => audioInput.click();
   form.addEventListener('input', event => { if (event.target.type !== 'file') saveDraft(); });
   window.addEventListener('beforeunload', () => { if (previewUrl) URL.revokeObjectURL(previewUrl); });
 
   form.onsubmit = async event => {
     event.preventDefault();
-    const projectScope = String(window.workbenchProjectId?.() || '');
+    if (submitting || button.dataset.jobId) return;
+    const revision = sourceRevision, projectScope = String(window.workbenchProjectId?.() || '');
+    submitting = true;
+    setSubmitting(button);
     try {
       if (!modelsReady) throw new Error('MuLaCover 模型尚未安装完整');
       if (!sourceReady()) throw new Error(mode.value === 'audio' ? '请先选择参考歌曲' : '请同时选择旋律 MIDI 和和弦 MIDI');
@@ -116,9 +155,12 @@
         data.melody_midi = melody; data.chord_midi = chord;
         if (drum) data.drum_midi = drum;
       }
+      if (projectScope !== String(window.workbenchProjectId?.() || '')) { restoreButton(button); return; }
+      if (sourceRevision !== revision) throw new Error('音频或 MIDI 来源已更改，请确认当前素材后重新提交。');
       saveDraft();
       await submit('mulacover_remix', data, $('#remix-result'), button, projectScope);
     } catch (error) { restoreButton(button); renderScopedFailure($('#remix-result'), error, projectScope); }
+    finally { submitting = false; updateButtonState(); }
   };
   setInterval(refreshModelState, 15000);
 })();

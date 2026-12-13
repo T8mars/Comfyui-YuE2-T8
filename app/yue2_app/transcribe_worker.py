@@ -55,23 +55,32 @@ def main(argv=None) -> int:
             from .audio_decode import load_paper_audio
             audio_input = load_paper_audio(source, max_seconds=request.get("max_seconds"))
             input_options["sampling_rate"] = 24000
-        result = model.transcribe(
-            audio_input, output_dir=output, melody_only=bool(request.get("melody_only", True)),
-            dtype=request.get("dtype", "bf16"), preset=request.get("preset", "default"),
-            max_seconds=request.get("max_seconds"),
-            render_audio=False, render_score=False,
-            render_parts=tuple(request.get("render_parts", ["mix"])), progress=progress, **input_options,
-        )
+        from importlib import import_module
+        notation_midi = None
+        try:
+            result = model.transcribe(
+                audio_input, output_dir=output, melody_only=bool(request.get("melody_only", True)),
+                dtype=request.get("dtype", "bf16"), preset=request.get("preset", "default"),
+                max_seconds=request.get("max_seconds"),
+                render_audio=False, render_score=False,
+                render_parts=tuple(request.get("render_parts", ["mix"])), progress=progress, **input_options,
+            )
+        except RuntimeError as exc:
+            if "cannot be represented on the decoded subbeat grid" not in str(exc) or not getattr(exc,"result",None):
+                raise
+            from .transcription_timing import recover_tail
+            result = exc.result
+            module = import_module(model.__class__.__module__.rsplit('.', 1)[0] + '.notation_sheetsage2')
+            notation_midi = recover_tail(output, result, module.generate_abc_from_data)
         ctx.check_cancelled()
         # Native notation inserts pickup padding and averages tempo; it is a
         # musical score, not an audio-clock-aligned conditioning sequence.
         # Rebuild from the saved raw seconds, retaining the native score too.
-        from importlib import import_module
         from .transcription_timing import align_abc_to_audio
         try:
             notation = import_module(model.__class__.__module__.rsplit('.', 1)[0] + '.notation_sheetsage2')
             result['melody_only'] = bool(request.get('melody_only', True))
-            align_abc_to_audio(output, result, notation.generate_abc_from_data)
+            align_abc_to_audio(output, result, notation.generate_abc_from_data, notation_midi)
         except (ValueError, OSError, TypeError) as exc:
             # A paid/expensive successful recognition is still usable. Never
             # silently present fallback notation as audio-aligned.
