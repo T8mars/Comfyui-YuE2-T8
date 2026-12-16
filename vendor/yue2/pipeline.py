@@ -24,6 +24,7 @@ class SymbolicPlan:
     prefix: list[int]
     timing: dict = field(default_factory=dict)
     truncated: bool = False
+    backbone: dict = field(default_factory=dict)
 
     def save(self, directory):
         directory = Path(directory)
@@ -34,7 +35,8 @@ class SymbolicPlan:
         np.save(directory / "prefix.npy", np.asarray(self.prefix, dtype=np.int32))
         write_json(directory / "plan.json", {"request": self.request.to_dict(), "timing": self.timing,
                                               "truncated": self.truncated, "prefix": self.prefix,
-                                              "abc_ids": self.abc_ids, "abc": self.abc})
+                                              "abc_ids": self.abc_ids, "abc": self.abc,
+                                              "backbone": self.backbone})
 
 
         names = ["plan.json", "abc_tokens.npy", "prefix.npy"] + (["score.abc"] if self.abc is not None else [])
@@ -60,7 +62,7 @@ class SymbolicPlan:
         if data["abc"] is not None and ("score.abc" not in hashes or (directory / "score.abc").read_bytes() != data["abc"].encode("utf-8")):
             raise ValueError("Saved ABC text mismatch")
         return cls(SongRequest(**data["request"]), data["abc"], data["abc_ids"], data["prefix"],
-                   data["timing"], data["truncated"])
+                   data["timing"], data["truncated"], data.get("backbone", {}))
 
 
 @dataclass
@@ -110,6 +112,7 @@ class SongResult:
         write_json(directory / "request.json", self.semantic.plan.request.to_dict())
         write_json(directory / "config.json", self.config)
         result = {"status": "complete", "identity": self.request_identity,
+                  "yue2_model": self.config.get("yue2_model", "YuE2-3B"),
                   "truncated": self.truncated, "sample_rate": self.sample_rate,
                   "audio_seconds": len(self.audio) / self.sample_rate,
                   "weights": self.weights, "timing": self.timing,
@@ -159,6 +162,9 @@ class YuE2Pipeline:
         physical = torch.cuda.get_device_properties(self.device).total_memory / 2**30 if self.device.type == "cuda" else None
         self.model_loading = model_loading
         self.cpu_offload_enabled = use_cpu_offload(model_loading, self.device, memory_budget_gib, physical, backend, quantization)
+        self.staged = False
+        self.backbone_name = ("YuE2-RS-FTW-4.6B_v2" if self.model_dir.name == "YuE2-RS-FTW-4.6B_v2"
+                              else "YuE2-3B")
         self.model_transform = None
         if self.cpu_offload_enabled:
             self.backend = "torch-eager"
@@ -217,12 +223,12 @@ class YuE2Pipeline:
         directory = Path(directory)
         if directory.exists() and any(directory.iterdir()):
             raise FileExistsError("save_pretrained needs an empty pipeline destination")
-        for name, source in (("YuE2-3B", self.model_dir), ("YuE2-Vae", self.vae_dir)):
+        for name, source in ((self.backbone_name, self.model_dir), ("YuE2-Vae", self.vae_dir)):
             destination = directory / name
             if destination.resolve() == source.resolve():
                 continue
             copy_model_files(source, destination)
-        write_json(directory / "pipeline.json", {"model": "YuE2-3B", "vae": "YuE2-Vae",
+        write_json(directory / "pipeline.json", {"model": self.backbone_name, "vae": "YuE2-Vae",
                    "generation_config": self.generation_config.to_dict(), "source_weights": self.weights})
 
     def _load_model(self, for_nar=False):
@@ -236,6 +242,10 @@ class YuE2Pipeline:
                 self.load_timing["mot_load_seconds"] = time.perf_counter() - start
                 if self.model_transform is not None:
                     self._model = self.model_transform(self._model)
+            if self.staged:
+                from .offloading import move_tower
+                self._model._yue2_staged = True
+                return move_tower(self._model, self.device, prefill=for_nar)
             if self.cpu_offload_enabled:
                 from .offloading import enable_cpu_offload
                 return enable_cpu_offload(self._model, self.device)
@@ -403,10 +413,11 @@ class YuE2Pipeline:
         if request.guidance != (1.01 if request.cot == "off" else 1.0):
             overrides["cfg_scale"] = request.guidance
         return {"generation": config, "overrides": overrides,
+                "yue2_model": self.backbone_name,
                 "cot": request.cot, "cfg_scale": request.guidance,
                 "cfg_negative": "instruction_only" if request.cot == "off" else "same_instruction_and_exact_abc",
                 "backend": self.backend, "quantization": self.quantization,
-                "model_loading": "cpu-offload" if self.cpu_offload_enabled else "gpu",
+                "model_loading": "staged" if self.staged else "cpu-offload" if self.cpu_offload_enabled else "gpu",
                 "model_dtype": "bfloat16", "vae_dtype": "float32", "vae_decode": "halo_crop",
                 "vae_core_frames": self.vae_core_frames, "vae_halo_frames": 16,
                 "device": str(self.device), "memory_budget_gib": self.memory_budget_gib,

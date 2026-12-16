@@ -261,6 +261,15 @@ class CachedNAR:
 @contextmanager
 def _offload_ar(model, enabled):
     """Temporarily move unused AR modules; this model cannot serve concurrently."""
+    if getattr(model, "_yue2_staged", False):
+        from .offloading import move_tower
+        device = model.model.embed_tokens.weight.device
+        try:
+            move_tower(model, device, acoustic=True)
+            yield
+        finally:
+            move_tower(model, device, prefill=True)
+        return
     if getattr(model, "_yue2_cpu_offloaded", False):
         yield  # All weights already have CPU backing; moving meta tensors is invalid.
         return

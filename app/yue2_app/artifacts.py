@@ -6,6 +6,7 @@ from pathlib import Path
 from . import __version__
 from .io import atomic_json, sha256, within
 from .model_verify import pinned_entries
+from . import yue2_models
 from .settings import model_directory
 
 ARTIFACT_SCHEMA = 1
@@ -18,11 +19,11 @@ def declared_model_provenance(root: Path, names) -> dict:
 
 
 def generation_provenance(root: Path, runtime_weights: dict) -> dict:
-    manifest_path = model_directory(root.resolve(), strict=True) / "MODEL_MANIFEST.json"
-    manifest = json.loads(manifest_path.read_text(encoding="utf-8-sig"))
-    selected = pinned_entries(manifest, ("YuE2-3B", "YuE2-Vae"))
+    name = yue2_models.selected(runtime_weights)
+    manifest = yue2_models.provenance(root, name, vae=True)
+    selected = manifest["models"]
     expected = {
-        "YuE2-3B": runtime_weights.get("mot", {}).get("files", {}).get("model.safetensors", {}).get("sha256"),
+        name: runtime_weights.get("mot", {}).get("files", {}).get("model.safetensors", {}).get("sha256"),
         "YuE2-Vae": runtime_weights.get("vae", {}).get("files", {}).get("model.safetensors", {}).get("sha256"),
     }
     for name, digest in expected.items():

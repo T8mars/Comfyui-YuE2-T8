@@ -1,5 +1,12 @@
 # Changelog
 
+## 1.7.0 · 2026-12-16
+
+- 支持原版 YuE2-3B 和 goldhub 4.6B v2 目录权重。原工作流默认使用 3B。
+- 生成、翻唱、训练、检查点和风格 LoRA 校验底模身份。可用 ABC 在两种底模间重新演唱。
+- 根据可用显存分阶段加载。修复部分 Windows 版 PyTorch 未编译 FlashAttention 时的推理失败。
+- 新增中英文 07 示例，修正旧示例的控件顺序。
+
 ## 1.6.14 - 2026-11-05
 
 - 修复 PATH 缺少 WindowsPowerShell 目录时，启动器报“系统找不到指定的文件”、退出码 4 的问题，改用 Windows 系统目录中的完整路径；兼容 32 位启动器通过 Sysnative 调用系统 PowerShell。

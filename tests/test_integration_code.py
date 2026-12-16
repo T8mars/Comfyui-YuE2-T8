@@ -778,8 +778,8 @@ class IntegrationCodeTests(unittest.TestCase):
 
     def test_workflows_are_well_formed(self):
         workflows = list((Path(__file__).resolve().parents[1] / "workflows").glob("*.json"))
-        self.assertEqual({path.name[:2] for path in workflows}, {"01", "02", "03", "04", "05", "06"})
-        self.assertEqual(len(workflows), 12)
+        self.assertEqual({path.name[:2] for path in workflows}, {"01", "02", "03", "04", "05", "06", "07"})
+        self.assertEqual(len(workflows), 14)
         for path in workflows:
             data = json.loads(path.read_text(encoding="utf-8"))
             node_ids = {node["id"] for node in data["nodes"]}

@@ -10,6 +10,7 @@ from . import client
 
 CATEGORY = "YuE2 音乐"
 NONE_CHOICE = "不使用"
+BACKBONES = ["YuE2-3B", "YuE2-RS-FTW-4.6B_v2"]
 
 
 def _record_choices(path: str, key: str, *, empty: str, predicate=None) -> list[str]:
@@ -26,6 +27,8 @@ def _record_choices(path: str, key: str, *, empty: str, predicate=None) -> list[
         if not re.fullmatch(r"[a-f0-9]{32}", ident):
             continue
         title = str(item.get("title") or item.get("name") or ident)[:100]
+        if (item.get("metadata") or item.get("config") or {}).get("yue2_model") == BACKBONES[1]:
+            title = "4.6B v2 · " + title
         choices.append(f"{title} [{ident}]")
     return choices or [empty]
 
@@ -62,6 +65,7 @@ def _selected_id(value: str, label: str) -> str:
 
 def base_request(model: dict) -> dict:
     return {"backend": model["backend"], "memory_budget_gib": model["memory_budget_gib"],
+            "yue2_model": model.get("yue2_model", BACKBONES[0]),
             "offload_ar": model.get("offload_ar", True),
             "model_loading": model.get("model_loading", "auto"),
             "nar_attention": model.get("nar_attention", "sdpa"),
@@ -113,15 +117,25 @@ class YuE2ModelLoader:
             "model_loading": (["auto", "cpu-offload", "gpu"], {"default": "auto"}),
             "nar_attention": (["sdpa", "math", "cudnn"], {"default": "sdpa"}),
             "nar_query_chunk_size": ("INT", {"default": 256, "min": 1, "max": 1024}),
+            "yue2_model": (BACKBONES, {"default": BACKBONES[0],
+                "tooltip": "底模须与歌曲风格 LoRA、计划和中间文件一致。Use a matching LoRA and plan."}),
         }}
     RETURN_TYPES = ("YUE2_MODEL", "STRING")
     RETURN_NAMES = ("model", "status")
     FUNCTION = "load"
     CATEGORY = CATEGORY
 
-    def load(self, backend, memory_budget_gib, offload_ar, nar_attention="sdpa", nar_query_chunk_size=256, model_loading="auto"):
+    def load(self, backend, memory_budget_gib, offload_ar, nar_attention="sdpa", nar_query_chunk_size=256, model_loading="auto",
+             yue2_model=BACKBONES[0]):
         health = client.ensure_service()
         ready = health["ready"]
+        if yue2_model not in BACKBONES:
+            raise ValueError(f"不支持的 YuE2 底模 {yue2_model}")
+        selected = ready.get("yue2_models", {}).get(yue2_model)
+        if selected is None and yue2_model != BACKBONES[0]:
+            raise RuntimeError("当前服务不支持 4.6B v2，请更新 YuE2 节点和服务并核对端口")
+        if selected is not None and not selected["ready"]:
+            raise RuntimeError(selected["error"] or f"请检查 {yue2_model} 目录与 VAE")
         missing = [name for name in ("model", "vae") if not ready["models"].get(name)]
         if not ready.get("capabilities", {}).get("generation"):
             details = []
@@ -132,10 +146,12 @@ class YuE2ModelLoader:
             if missing:
                 details.append("模型 " + ", ".join(missing))
             raise RuntimeError("YuE2 生成环境未就绪：缺少 " + "、".join(details))
-        handle = {"backend": backend, "memory_budget_gib": float(memory_budget_gib),
+        handle = {"yue2_model": yue2_model, "backend": backend, "memory_budget_gib": float(memory_budget_gib),
                   "offload_ar": bool(offload_ar), "service": client.SERVICE, "model_loading": model_loading,
                   "nar_attention": nar_attention, "nar_query_chunk_size": int(nar_query_chunk_size)}
-        return (handle, json.dumps(health, ensure_ascii=False))
+        status = {"yue2_model": yue2_model, "layers": (selected or {}).get("layers", 28),
+                  "path": (selected or {}).get("path"), "model_loading": model_loading, **health}
+        return (handle, json.dumps(status, ensure_ascii=False))
 
 
 class YuE2GenerateSong:
@@ -169,6 +185,8 @@ class YuE2GenerateSong:
         model_asset_id = str((trained_style_model or {}).get("asset_id") or "")
         if trained_style_model is not None and not model_asset_id:
             raise ValueError("连接的 YuE2 训练节点只完成了预处理，尚未产生歌曲风格模型")
+        if trained_style_model and trained_style_model.get("yue2_model", BACKBONES[0]) != payload["yue2_model"]:
+            raise ValueError("训练底模与生成底模不一致，请在 YuE2 模型服务节点中选择匹配的底模")
         if not model_asset_id and style_model != NONE_CHOICE:
             model_asset_id = _selected_id(style_model, "歌曲风格模型")
         if model_asset_id:
@@ -458,7 +476,8 @@ class YuE2TrainStyle:
         trained = client.run("yue2_train", {"run_id": run_id})
         metadata.append(trained)
         asset = trained["result"]["model_asset"]
-        return ({"run_id": run_id, "asset_id": asset["id"], "title": asset.get("title", run_id)},
+        return ({"run_id": run_id, "asset_id": asset["id"], "title": asset.get("title", run_id),
+                 "yue2_model": run.get("config", {}).get("yue2_model", BACKBONES[0])},
                 json.dumps(metadata, ensure_ascii=False))
 
 

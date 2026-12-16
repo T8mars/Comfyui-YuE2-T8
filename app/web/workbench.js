@@ -422,7 +422,7 @@
     catch(error){if(revision===styleModelsLoadRevision)showError($('#create-result'),new Error(`歌曲风格模型读取失败：${error.message}`));return;}
     if(revision!==styleModelsLoadRevision)return;
     $$('[data-style-model]').forEach(select => {
-      const previous=select.dataset.pendingModelId||select.value; select.innerHTML='<option value="">使用原版 YuE2</option>'+models.map(model=>`<option value="${model.id}">${escapeHtml(model.title)} · ${Number(model.metadata?.completed_training_steps)||'?'} 步 · ${new Date(Number(model.created_at)*1000).toLocaleDateString('zh-CN')} · ${String(model.id).slice(0,6)} · 仅直接生成</option>`).join(''); select.value=previous;delete select.dataset.pendingModelId;
+      const previous=select.dataset.pendingModelId||select.value; select.innerHTML='<option value="">使用原版 YuE2</option>'+models.map(model=>`<option value="${model.id}" data-backbone="${escapeHtml(model.metadata?.yue2_model||'YuE2-3B')}">${escapeHtml(model.title)} · ${model.metadata?.yue2_model==='YuE2-RS-FTW-4.6B_v2'?'4.6B v2':'3B'} · ${Number(model.metadata?.completed_training_steps)||'?'} 步 · ${new Date(Number(model.created_at)*1000).toLocaleDateString('zh-CN')} · ${String(model.id).slice(0,6)} · 仅直接生成</option>`).join(''); select.value=previous;window.yue2Models?.matchStyle(select,!!select.dataset.pendingModelId);delete select.dataset.pendingModelId;
       select.onchange=()=>{ if(select.value){ const mode=select.closest('form')?.querySelector('[name=cot]'); if(mode) mode.value='off'; } };
     });
   }
@@ -551,7 +551,7 @@
     panel.innerHTML=results.map((result,index)=>result.status==='fulfilled'&&result.value.model?trainingModelCard(pageRuns[index],result.value.model):`<article class="training-model-card failure-card"><b>${escapeHtml(pageRuns[index].title)}</b><p>${escapeHtml(result.status==='rejected'?(result.reason?.message||String(result.reason)):'模型文件不存在')}</p></article>`).join('');
   }
   function renderRun(){
-    const select=$('#training-run-select');select.innerHTML=trainingRuns.length?trainingRuns.map(run=>`<option value="${run.id}">${escapeHtml(run.title)} · ${stageLabel(run.state)} · ${Number(run.config?.completed_training_steps??run.config?.steps)||'?'} 步 · ${new Date(Number(run.created_at)*1000).toLocaleDateString('zh-CN')} · ${String(run.id).slice(0,6)}</option>`).join(''):'<option value="">尚无训练记录</option>';select.value=currentRun?.id||'';
+    const select=$('#training-run-select');select.innerHTML=trainingRuns.length?trainingRuns.map(run=>`<option value="${run.id}">${escapeHtml(run.title)} · ${run.config?.yue2_model==='YuE2-RS-FTW-4.6B_v2'?'4.6B v2':'3B'} · ${stageLabel(run.state)} · ${Number(run.config?.completed_training_steps??run.config?.steps)||'?'} 步 · ${new Date(Number(run.created_at)*1000).toLocaleDateString('zh-CN')} · ${String(run.id).slice(0,6)}</option>`).join(''):'<option value="">尚无训练记录</option>';select.value=currentRun?.id||'';
     if(!currentRun){trainingJobId='';savedValue('training-job','');$('#training-run-title').textContent='尚未创建训练';$('#training-run-state').textContent='待设置';$('#start-training').disabled=true;$('#create-training-run').disabled=false;$('#create-training-run').textContent='创建快照并预处理';$('#training-preview-checkpoint').classList.add('hidden');$('#training-pause').classList.add('hidden');$('#training-resume').classList.add('hidden');loadRunCheckpoints('');return;}
     savedValue('training-run',currentRun.id);$('#training-run-title').textContent=currentRun.title;$('#start-training').disabled=!currentRun.config?.prepared;$('#training-run-state').textContent=stageLabel(currentRun.state);const preparing=currentRun.state==='preparing';$('#create-training-run').disabled=preparing;$('#create-training-run').textContent=preparing?'正在后台预处理…':'创建新的快照并预处理';if(preparing){$('#training-form-status').dataset.state='busy';$('#training-form-status').textContent='快照已创建，后台正在预处理；可以在页面顶部查看实时进度。';}
     $('#start-training').disabled=!(currentRun.config?.prepared&&['draft','failed','cancelled'].includes(currentRun.state));if(currentRun.state==='complete')queueMicrotask(()=>setTrainingStage(0));
@@ -598,8 +598,8 @@
       });
       if(!items.some(item=>item.split==='train')||!items.some(item=>item.split==='validation'))throw new Error('训练集和验证集都不能为空；请把至少一首歌改为验证集');
       status.textContent='检查通过，正在固定素材快照并启动后台预处理…';
-      const snapshot=await api('/api/workbench/snapshots',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({title:`${form.title} · 固定素材`,training_kind:'yue2_style',items,options:{default_style:form.style,default_lyrics:form.lyrics||'',rights_confirmed:true,rights_statement:'用户确认有权使用所选音乐进行模型训练',rights_confirmed_at:new Date().toISOString()}})});
-      const config={rank:Number(form.rank),steps:Number(form.steps),gradient_accumulation:Number(form.gradient_accumulation),learning_rate:Number(form.learning_rate),default_style:form.style,default_lyrics:form.lyrics||'',user_fraction:.7,warmup_steps:50,schedule_steps:Number(form.steps),validate_every:100,save_every:100,seed:831001};
+      const snapshot=await api('/api/workbench/snapshots',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({title:`${form.title} · 固定素材`,training_kind:'yue2_style',items,options:{yue2_model:form.yue2_model,default_style:form.style,default_lyrics:form.lyrics||'',rights_confirmed:true,rights_statement:'用户确认有权使用所选音乐进行模型训练',rights_confirmed_at:new Date().toISOString()}})});
+      const config={yue2_model:form.yue2_model,rank:Number(form.rank),steps:Number(form.steps),gradient_accumulation:Number(form.gradient_accumulation),learning_rate:Number(form.learning_rate),default_style:form.style,default_lyrics:form.lyrics||'',user_fraction:.7,warmup_steps:50,schedule_steps:Number(form.steps),validate_every:100,save_every:100,seed:831001};
       currentRun=await api('/api/workbench/training-runs',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({title:form.title,training_kind:'yue2_style',snapshot_id:snapshot.id,config})});
       savedValue('training-run',currentRun.id);$('#training-run-title').textContent=currentRun.title;$('#start-training').disabled=true;await submitTrainingJob('yue2_prepare',{run_id:currentRun.id});
       status.dataset.state='busy';status.textContent='快照已创建，后台正在预处理。进度会显示在页面顶部和下方训练记录中。';
@@ -633,7 +633,7 @@
   function useStyleModel(assetId){
     const select=$('#create-form [data-style-model]');
     if(!assetId||!select?.querySelector(`option[value="${CSS.escape(assetId)}"]`)){showError($('#training-result'),new Error('歌曲风格模型尚未载入，请刷新资产库后重试'));return;}
-    select.value=assetId;$('#create-form [name=cot]').value='off';window.assistantDraftChanged?.('create');$('.tab[data-tab="create"]').click();
+    select.value=assetId;window.yue2Models?.matchStyle(select,true);$('#create-form [name=cot]').value='off';window.assistantDraftChanged?.('create');$('.tab[data-tab="create"]').click();
   }
   document.addEventListener('click',async event=>{
     if(event.target.closest('[data-preview-training]'))previewTrainingRun();

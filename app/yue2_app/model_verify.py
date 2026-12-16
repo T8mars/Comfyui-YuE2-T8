@@ -114,8 +114,18 @@ def verify_bundle(root: Path, progress: bool = True) -> dict:
 def main(argv=None) -> int:
     parser = argparse.ArgumentParser(description="Verify the pinned YuE2 model bundle")
     parser.add_argument("--root", type=Path, required=True)
+    from . import yue2_models
+    parser.add_argument("--yue2-model", choices=list(yue2_models.DEPTH),
+                        help="Verify just this backbone and YuE2-Vae")
     args = parser.parse_args(argv)
-    checked = verify_bundle(args.root)
+    if args.yue2_model:
+        name = args.yue2_model
+        models = model_directory(args.root, strict=True)
+        yue2_models.provenance(args.root, name, vae=True)
+        checked = {key: yue2_models.inspect_files(models, key, full=True)
+                   for key in (name, yue2_models.VAE)}
+    else:
+        checked = verify_bundle(args.root)
     print(f"Verified {len(checked)} model weights", flush=True)
     return 0
 

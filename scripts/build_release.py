@@ -72,6 +72,8 @@ def build(output):
                          "app/yue2_app/yue2_trainer.py", "app/yue2_app/yue2_training_data.py",
                          "app/yue2_app/yue2_training_assets.json", "app/yue2_app/workbench_api.py",
                          "app/web/workbench.js", "app/web/workbench.css",
+                         "app/web/yue2_models.js", "app/yue2_app/yue2_models.py",
+                         "workflows/07_4.6B_v2_song.json", "workflows/07_4.6B_v2歌曲生成.json",
                          "app/web/midi_editor.js", "app/web/midi_editor.css", "app/web/midi_timing.js",
                          "app/yue2_app/midi_api.py", "app/yue2_app/midi_document.py",
                          "app/yue2_app/midi_extract_worker.py", "app/yue2_app/transcription_timing.py",

@@ -566,6 +566,9 @@ class AssetLibrary:
         if not items:
             raise ValueError("训练素材不能为空")
         options = dict(options or {})
+        if training_kind == "yue2_style":
+            from .yue2_models import selected
+            selected(options)
         if training_kind == "yue2_style" and options.get("rights_confirmed") is not True:
             raise ValueError("请确认你有权使用所选音乐进行训练")
         normalized = []
@@ -691,9 +694,14 @@ class AssetLibrary:
             config = training_config(config)
         ident, now = uuid.uuid4().hex, _now()
         with self.transaction() as db:
-            snapshot = db.execute("SELECT training_kind FROM dataset_snapshots WHERE id=?", (snapshot_id,)).fetchone()
+            snapshot = db.execute("SELECT training_kind,manifest_json FROM dataset_snapshots WHERE id=?", (snapshot_id,)).fetchone()
             if snapshot is None or snapshot["training_kind"] != training_kind:
                 raise ValueError("训练素材快照不存在或类型不一致")
+            if training_kind == "yue2_style":
+                from .yue2_models import selected
+                options = json.loads(snapshot["manifest_json"]).get("options", {})
+                if selected(options) != selected(config):
+                    raise ValueError("训练底模与素材快照不一致，请使用相同底模创建训练记录")
             db.execute(
                 "INSERT INTO training_runs(id,title,training_kind,snapshot_id,state,config_json,created_at,updated_at) "
                 "VALUES(?,?,?,?,?,?,?,?)",

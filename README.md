@@ -39,7 +39,30 @@ Get-FileHash .\Yue2-T8-Onekey-v1.5.4-Windows-NVIDIA.rar -Algorithm SHA256
 
 ## 中文说明
 
-YuE2 Music T8 把 YuE2-3B 完整歌曲生成接入 ComfyUI，并提供一个可单独使用的本地 WebUI。节点通过 `127.0.0.1:8189` 调用隔离的推理 worker，不会替换或污染 ComfyUI 自带的 Torch 环境。1.1.0 新增 Seed-VC + Demucs 零样本参考音色翻唱；1.1.1 新增 Windows EXE 启动器；1.1.2 可在端口被另一套空闲 YuE2 占用时自动安全切换；1.1.3 修复独立整合包缺少 YuE2 推理源码的问题并提供页面日志；1.1.4 新增模型目录设置和无模型 GitHub Release 更新清单。
+### 1.7.0 · 选择 3B 或 4.6B v2
+
+1. 原工作流继续用 **YuE2-3B**。体验新底模可打开 [07 · 4.6B v2 歌曲生成](workflows/07_4.6B_v2歌曲生成.json)，也可在 **YuE2 模型服务** 的最后一项 `yue2_model` 选择 `YuE2-RS-FTW-4.6B_v2`。同一条生成链使用同一个模型服务输出。
+2. 代码更新包不含权重。将 [goldhub 的 BF16 目录版](https://huggingface.co/goldhub/YuE2-RS-FTW-4.6B_v2/tree/989cd2a56cdf68c3c4eb0da0831c5e0cdafa1f59) 放到当前模型库，目录名保持原样，与 `YuE2-Vae` 并列。不要覆盖 3B。请使用仓库根目录的权重，`comfyui/` 目录中的单文件、INT8 和 GGUF 不适用于这个加载器。
+3. 生成只需所选底模与原版 VAE。转谱、换声和风格训练另需对应资源。保留已有的 `MODEL_MANIFEST.json`。更新后重启 YuE2 服务和 ComfyUI。多套服务共用电脑时，请用 `YUE2_SERVICE` 指定对应版本的节点服务地址。
+
+```text
+models/
+├── YuE2-Vae/
+└── YuE2-RS-FTW-4.6B_v2/
+    ├── config.json
+    ├── generation_config.json
+    ├── model.safetensors
+    ├── qwen.tiktoken
+    ├── weights_manifest.json
+    └── yue2_generation_config.json
+```
+
+可在程序根目录执行 `runtime\python.exe scripts\verify_models.py --root . --yue2-model YuE2-RS-FTW-4.6B_v2` 核对底模与 VAE。新权重为 9,274,907,648 字节。首次使用会校验文件，机械硬盘读取大模型需要时间。
+
+**显存与训练**　建议从 `auto` 开始，显存紧张时分阶段加载或使用较慢的 `cpu-offload`。在歌曲风格训练中选好底模再创建快照。只在同一底模上加载风格 LoRA 并使用直接生成（`cot=off`）。4.6B v2 使用自身的声学层。切换底模重唱时导出 ABC 新建任务，原计划、语义、潜变量和续训检查点绑定原底模。
+
+
+YuE2 Music T8 把 YuE2-3B 和 4.6B v2 完整歌曲生成接入 ComfyUI，并提供一个可单独使用的本地 WebUI。节点通过 `127.0.0.1:8189` 调用隔离的推理 worker，不会替换或污染 ComfyUI 自带的 Torch 环境。1.1.0 新增 Seed-VC + Demucs 零样本参考音色翻唱；1.1.1 新增 Windows EXE 启动器；1.1.2 可在端口被另一套空闲 YuE2 占用时自动安全切换；1.1.3 修复独立整合包缺少 YuE2 推理源码的问题并提供页面日志；1.1.4 新增模型目录设置和无模型 GitHub Release 更新清单。
 
 主要功能：
 
@@ -425,13 +448,22 @@ GitHub 的 `*-code.zip` 是自动更新用代码包，不含模型和 Python；�
 
 ## English
 
-YuE2 Music T8 integrates YuE2-3B full-song generation with ComfyUI and includes a standalone local WebUI. Its local scheduler runs models in isolated Python workers, so installing the node does not replace ComfyUI's Torch packages. Version 1.1.4 adds a configurable model directory and code-only GitHub Release update metadata.
+### 1.7.0 · Choose a YuE2 backbone
+
+Existing workflows default to **YuE2-3B**. Open [07 · 4.6B v2 song](workflows/07_4.6B_v2_song.json) or set `yue2_model` on `YuE2ModelLoader`. Connect the same handle throughout a generation chain.
+
+Download the [pinned goldhub directory checkpoint](https://huggingface.co/goldhub/YuE2-RS-FTW-4.6B_v2/tree/989cd2a56cdf68c3c4eb0da0831c5e0cdafa1f59). Place `YuE2-RS-FTW-4.6B_v2/` beside `YuE2-Vae/` in the configured model root. Use the root BF16 `model.safetensors`, configuration files, `qwen.tiktoken` and `weights_manifest.json`. Keep the original bundle manifest. The code update excludes model weights. Single-file ComfyUI, INT8 and GGUF variants require other loaders.
+
+Use `auto` for available GPU memory. The CPU offload fallback is slower. Choose the training backbone before taking a dataset snapshot. Use a matching style LoRA with `cot=off`. The 38-layer release uses its native acoustic layers. To compare models, reuse the ABC text in a new job. Plans, intermediate files and training checkpoints are model-specific.
+
+
+YuE2 Music T8 integrates YuE2-3B and 4.6B v2 full-song generation with ComfyUI and includes a standalone local WebUI. Its local scheduler runs models in isolated Python workers, so installing the node does not replace ComfyUI's Torch packages. Version 1.1.4 adds a configurable model directory and code-only GitHub Release update metadata.
 
 Install it with `comfy node install yue2-t8`, then run `install_runtime.bat` once from the node directory and restart ComfyUI. Models are downloaded from [t8star/YuE2-Comfy](https://huggingface.co/t8star/YuE2-Comfy) into `<node-directory>/models`; use the WebUI model settings or `configure_models.bat` to place them on another drive. Keep all twelve model subdirectories, including RVC, YuE2-training and the four MuLaCover components, with their configuration files. Windows and an NVIDIA GPU are required, with 24GB VRAM and at least 60GB free disk space recommended for installation and migration, plus storage for training data and outputs.
 
 The node pack supports Chinese and English lyrics, editable ABC plans, multi-candidate generation, SheetSage2 transcription, melody remake, MuLaCover audio/MIDI remixing, Seed-VC and RVC voice conversion, YuE2 style LoRA and RVC training, staged inference, per-task cancellation, history, and artifact export. Training datasets and rights review are prepared in the local studio; native ComfyUI nodes run the checked project and can connect the resulting model directly to generation or voice conversion. MuLaCover results include playable audio and extracted melody, chord and drum MIDI, and can be sent directly to voice conversion. A separate native, in-process node package is available at [Comfyui-Mulacover-T8](https://github.com/T8mars/Comfyui-Mulacover-T8).
 
-The model root is shared by the WebUI, ComfyUI nodes and native MuLaCover nodes. Keep the twelve model directories (`YuE2-3B`, `YuE2-Vae`, `MuLaCover`, `HeartCodec-oss`, `Qwen3-Embedding-0.6B`, `SymbolicTranscriptor`, `SheetSage2`, `MERT-v2-FullSong`, `Demucs`, `Seed-VC`, `RVC`, and `YuE2-training`) plus `MODEL_MANIFEST.json`, `VOICE_MODEL_MANIFEST.json` and `MULACOVER_MODEL_MANIFEST.json`. YuE2 style training also requires `YuE2-training/regularizer-safe-v1/codec.npy`, `offsets.npy` and `metadata.json`; the installer is pinned to the verified model commit that contains these files.
+The model root is shared by the WebUI, ComfyUI nodes and native MuLaCover nodes. For all optional features, keep the original model directories (`YuE2-3B`, `YuE2-Vae`, `MuLaCover`, `HeartCodec-oss`, `Qwen3-Embedding-0.6B`, `SymbolicTranscriptor`, `SheetSage2`, `MERT-v2-FullSong`, `Demucs`, `Seed-VC`, `RVC`, and `YuE2-training`) plus `MODEL_MANIFEST.json`, `VOICE_MODEL_MANIFEST.json` and `MULACOVER_MODEL_MANIFEST.json`. YuE2 style training also requires `YuE2-training/regularizer-safe-v1/codec.npy`, `offsets.npy` and `metadata.json`; the installer is pinned to the verified model commit that contains these files.
 
 The standalone v1.5 studio uses one CPython 3.12.10 runtime for music, transcription, Seed-VC, RVC, YuE2 style training and optional GGUF. Its project workspace and content-addressed asset library connect source songs, stems, lyrics, scores, generated versions, voices and trained models. YuE2 AR LoRA training uses immutable train/validation snapshots, pinned Mothersuperior v4 companion resources, loss tracking, resumable checkpoints and an in-page audio preview. Version 1.4.11 samples reproducible 768-token semantic windows (about 30 seconds) from complete songs, while validation checks fixed start, middle and end windows with song-disjoint groups. Trained adapters are currently enabled only for the validated direct-generation mode. The updater migrates legacy runtimes and rolls back a failed startup.
 

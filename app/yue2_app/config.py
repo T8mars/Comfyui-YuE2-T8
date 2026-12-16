@@ -6,6 +6,7 @@ import hashlib
 from pathlib import Path
 
 from .model_verify import PINNED_MODELS
+from . import yue2_models
 from .settings import model_directory, settings_info
 
 
@@ -36,10 +37,13 @@ def upstream_path(root: Path | None = None) -> Path:
     return next((path for path in candidates if (path / "yue2").is_dir()), candidates[0])
 
 
-def model_paths(root: Path | None = None, *, strict: bool = True) -> dict[str, Path]:
+def model_paths(root: Path | None = None, *, strict: bool = True, yue2_model: str = yue2_models.DEFAULT) -> dict[str, Path]:
     models = model_directory((root or ROOT).resolve(), strict=strict)
+    name = yue2_models.selected({"yue2_model": yue2_model})
+    if strict and name == yue2_models.FTW:
+        yue2_models.inspect_files(models, name)
     return {
-        "model": models / "YuE2-3B",
+        "model": models / name,
         "vae": models / "YuE2-Vae",
         "sheetsage": models / "SheetSage2",
         "mert": models / "MERT-v2-FullSong",
@@ -138,6 +142,7 @@ def runtime_ready(root: Path | None = None) -> dict[str, object]:
         "ffmpeg": _nonempty(runtime / "ffmpeg" / "ffmpeg.exe"),
         "renderer": renderer,
         "models": models,
+        "yue2_models": yue2_models.generation_catalog(base),
         "voice_models": voice_models,
         "voice_source": voice_source,
         "upstream_source": all(_nonempty(source / filename) for filename in ("__init__.py", "pipeline.py")),
@@ -147,7 +152,7 @@ def runtime_ready(root: Path | None = None) -> dict[str, object]:
     }
     result["capabilities"] = {
         "generation": bool(not configured["error"] and result["core_python"] and result["upstream_source"]
-                           and models["model"] and models["vae"]),
+                           and any(item["ready"] for item in result["yue2_models"].values())),
         "transcription": bool(not configured["error"] and result["transcribe_python"] and result["ffmpeg"]
                               and models["sheetsage"] and models["mert"]),
         "score_renderer": bool(not configured["error"] and result["renderer"]),
