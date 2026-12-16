@@ -118,14 +118,13 @@ def create_pipe(root: Path, request: dict):
     pipe = YuE2Pipeline.from_pretrained(
         str(paths["model"]), vae=str(paths["vae"]), device="cuda",
         memory_budget_gib=budget, backend=backend, quantization="none",
-        model_loading="gpu" if mode == "staged" else mode,
+        model_loading=request.get("model_loading", "auto"), resolved_loading=mode,
         offload_ar=bool(request.get("offload_ar", True)), local_files_only=True,
         nar_attention=request.get("nar_attention", "sdpa"),
         nar_query_chunk_size=int(request.get("nar_query_chunk_size", 256)),
         verify_hashes=bool(request.get("verify_hashes", False)), progress=False,
         vae_core_frames=vae_core_frames_for(request, 10 if mode in ("staged", "cpu-offload") else None),
     )
-    pipe.staged = mode == "staged"
     if name != yue2_models.DEFAULT:
         pipe.weights["yue2_model"] = name
     if isinstance(pipe.weights, dict):

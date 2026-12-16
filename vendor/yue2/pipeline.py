@@ -126,7 +126,7 @@ class YuE2Pipeline:
                  backend="torch", generation_config=None, verify_hashes=True,
                  vae_core_frames=None, quantization="none", offload_ar=True, progress=True,
                  nar_attention="sdpa", nar_query_chunk_size=256, on_stage_progress=None,
-                 on_memory=None, model_loading="auto"):
+                 on_memory=None, model_loading="auto", resolved_loading=None):
         if not isinstance(progress, bool):
             raise TypeError("progress must be True or False")
         self.progress = progress
@@ -160,9 +160,13 @@ class YuE2Pipeline:
         self.backend, self.quantization = backend, quantization
         from .offloading import use_cpu_offload
         physical = torch.cuda.get_device_properties(self.device).total_memory / 2**30 if self.device.type == "cuda" else None
+        # Keep the requested mode intact for callers and retries. Resolve auto
+        # per job, since the amount of available memory can change while queued.
         self.model_loading = model_loading
-        self.cpu_offload_enabled = use_cpu_offload(model_loading, self.device, memory_budget_gib, physical, backend, quantization)
-        self.staged = False
+        layout = (resolved_loading or model_loading) if model_loading == "auto" else model_loading
+        self.staged = layout == "staged"
+        self.cpu_offload_enabled = use_cpu_offload(
+            "gpu" if self.staged else layout, self.device, memory_budget_gib, physical, backend, quantization)
         self.backbone_name = ("YuE2-RS-FTW-4.6B_v2" if self.model_dir.name == "YuE2-RS-FTW-4.6B_v2"
                               else "YuE2-3B")
         self.model_transform = None

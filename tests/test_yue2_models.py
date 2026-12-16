@@ -97,6 +97,20 @@ class BackboneTests(unittest.TestCase):
             with self.assertRaises(ValueError):
                 ym.check_adapter(model, metadata)
 
+    def test_auto_stays_auto_when_worker_resolves_to_staged(self):
+        import sys
+        from unittest.mock import Mock
+        pipeline = Mock()
+        pipeline.from_pretrained.return_value.weights = {}
+        with (patch.object(core_worker, "generation_provenance"),
+              patch.dict(sys.modules, {"yue2": SimpleNamespace(YuE2Pipeline=pipeline)}),
+              patch.object(core_worker, "model_paths", return_value={"model": "model", "vae": "vae"}),
+              patch.object(core_worker, "loading_mode", return_value="staged")):
+            core_worker.create_pipe(Path("."), FTW)
+            kwargs = pipeline.from_pretrained.call_args.kwargs
+            self.assertEqual(kwargs["model_loading"], "auto")
+            self.assertEqual(kwargs["resolved_loading"], "staged")
+
     def test_memory_selection_accounts_for_depth_and_live_free_memory(self):
         mode = core_worker.loading_mode
         small = dict(cot="off", cfg_scale=1, semantic_sampling={"max_tokens": 320})
