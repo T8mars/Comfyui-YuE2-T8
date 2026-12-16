@@ -136,6 +136,10 @@ class BackboneTests(unittest.TestCase):
 
     def test_memory_selection_accounts_for_depth_and_live_free_memory(self):
         mode = core_worker.loading_mode
+        song = dict(cot="off", cfg_scale=1, memory_budget_gib=8.4)
+        self.assertEqual(mode(song, ym.FTW, free_gib=7.3), "cpu-offload")
+        song["semantic_sampling"] = {"max_tokens": 2275}
+        self.assertEqual(mode(song, ym.FTW, free_gib=7.3), "staged")
         small = dict(cot="off", cfg_scale=1, semantic_sampling={"max_tokens": 320})
         self.assertEqual(mode(small, ym.FTW, free_gib=24), "gpu")
         self.assertEqual(mode(small, ym.FTW, free_gib=9), "staged")
@@ -161,6 +165,7 @@ class NodeTests(unittest.TestCase):
                     self.assertEqual(item["widgets_values"][3:], ["auto", "sdpa", 256, expected])
                 if item["type"] == "YuE2GenerateSong":
                     self.assertEqual(item["widgets_values"][4], "fixed")
+                    self.assertEqual(item["widgets_values"][-1], 0)
 
     def test_handle_propagation_and_wrong_service(self):
         from comfyui_nodes import nodes

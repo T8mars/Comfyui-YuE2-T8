@@ -27,7 +27,13 @@ def _record_choices(path: str, key: str, *, empty: str, predicate=None) -> list[
         if not re.fullmatch(r"[a-f0-9]{32}", ident):
             continue
         title = str(item.get("title") or item.get("name") or ident)[:100]
-        if (item.get("metadata") or item.get("config") or {}).get("yue2_model") == BACKBONES[1]:
+        meta = item.get("metadata") or item.get("config") or {}
+        if meta.get("yue2_model") == BACKBONES[1]:
+            # Keep pre-v2 combo strings unchanged so saved 3B selections still validate.
+            if meta.get("model_type") == "yue2_ar_lora":
+                step = meta.get("selected_validation_step") or meta.get("checkpoint_step") or meta.get("completed_training_steps")
+                if type(step) is int and step > 0:
+                    title = f"第 {step} 步 · {title}"
             title = "4.6B v2 · " + title
         choices.append(f"{title} [{ident}]")
     return choices or [empty]
@@ -170,6 +176,8 @@ class YuE2GenerateSong:
             "style_model": (style_model_choices(), {"default": NONE_CHOICE}),
             "style_model_scale": ("FLOAT", {"default": 0.4, "min": 0.0, "max": 2.0, "step": 0.05}),
             "trained_style_model": ("YUE2_STYLE_MODEL",),
+            "max_seconds": ("INT", {"default": 0, "min": 0, "max": 360, "step": 1,
+                                    "tooltip": "歌曲时长上限（秒）。0 沿用模型默认值。短歌可降低缓存占用，到达上限会截断。"}),
         }}
     RETURN_TYPES = ("AUDIO", "YUE2_RESULT", "STRING", "STRING")
     RETURN_NAMES = ("audio", "result", "metadata", "output_directory")
@@ -177,11 +185,16 @@ class YuE2GenerateSong:
     CATEGORY = CATEGORY
 
     def generate(self, model, style, lyrics, cot, seed, cfg_scale, candidates, abc="",
-                 style_model=NONE_CHOICE, style_model_scale=0.4, trained_style_model=None):
+                 style_model=NONE_CHOICE, style_model_scale=0.4, trained_style_model=None, max_seconds=0):
         if cot == "off" and abc.strip():
             raise ValueError("off 模式不能输入 ABC")
         payload = {**base_request(model), "style": style, "lyrics": lyrics, "cot": cot,
                    "seed": int(seed), "cfg_scale": float(cfg_scale), "candidates": int(candidates)}
+        if type(max_seconds) is not int or not 0 <= max_seconds <= 360:
+            raise ValueError("歌曲时长上限必须是 0 到 360 的整数")
+        if max_seconds:
+            tokens = max_seconds * 25
+            payload["semantic_sampling"] = {"min_tokens": min(200, tokens), "max_tokens": tokens}
         model_asset_id = str((trained_style_model or {}).get("asset_id") or "")
         if trained_style_model is not None and not model_asset_id:
             raise ValueError("连接的 YuE2 训练节点只完成了预处理，尚未产生歌曲风格模型")

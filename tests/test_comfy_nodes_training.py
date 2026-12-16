@@ -33,16 +33,43 @@ class ComfyTrainingNodes(unittest.TestCase):
         root = Path(__file__).resolve().parents[1]
         self.assertEqual((root / "nodes.py").read_bytes(), (root / "comfyui_nodes/nodes.py").read_bytes())
 
+    def test_v2_choices_expose_actual_export_step_and_preserve_old_ids(self):
+        other = "b" * 32
+        third = "c" * 32
+        meta = {"model_type": "yue2_ar_lora", "yue2_model": self.nodes.BACKBONES[1],
+                "completed_training_steps": 200}
+        assets = [
+            {"id": self.ident, "title": "练习", "metadata": dict(meta, selected_validation_step=60)},
+            {"id": other, "title": "试听", "metadata": dict(meta, checkpoint_step=120)},
+            {"id": third, "title": "旧模型", "metadata": dict(meta, yue2_model=self.nodes.BACKBONES[0])},
+        ]
+        with patch.object(self.nodes.client, "request", return_value={"assets": assets}):
+            choices = self.nodes.style_model_choices()
+        self.assertEqual(choices[1:], [f"4.6B v2 · 第 60 步 · 练习 [{self.ident}]",
+                                      f"4.6B v2 · 第 120 步 · 试听 [{other}]", f"旧模型 [{third}]"])
+        self.assertEqual(self.nodes._selected_id(choices[1], "歌曲风格模型"), self.ident)
+
     def test_lora_handle_and_strength_reach_generation(self):
         complete = {"id": "job", "result": {"audio": "song.wav", "artifact_dir": "artifacts"}}
         with patch.object(self.nodes.client, "run", return_value=complete) as run, \
              patch.object(self.nodes, "audio_value", return_value="audio"):
             result = self.nodes.YuE2GenerateSong().generate(
                 self.model, "style", "lyrics", "off", 1, 1, 1,
-                style_model_scale=0.4, trained_style_model={"asset_id": self.ident})
+                style_model_scale=0.4, trained_style_model={"asset_id": self.ident}, max_seconds=91)
         self.assertEqual(result[0], "audio")
         self.assertEqual(run.call_args.args[1]["style_model_asset_id"], self.ident)
         self.assertEqual(run.call_args.args[1]["style_model_scale"], 0.4)
+        self.assertEqual(run.call_args.args[1]["semantic_sampling"], {"max_tokens": 2275, "min_tokens": 200})
+        for seconds in (-1, 361, 0.5, True):
+            with self.assertRaisesRegex(ValueError, "时长上限"):
+                self.nodes.YuE2GenerateSong().generate(
+                    self.model, "style", "lyrics", "off", 1, 1, 1, max_seconds=seconds)
+        with patch.object(self.nodes.client, "run", return_value=complete) as run, \
+             patch.object(self.nodes, "audio_value", return_value="audio"):
+            self.nodes.YuE2GenerateSong().generate(self.model, "style", "lyrics", "off", 1, 1, 1)
+            self.assertNotIn("semantic_sampling", run.call_args.args[1])
+            self.nodes.YuE2GenerateSong().generate(self.model, "style", "lyrics", "off", 1, 1, 1, max_seconds=4)
+            self.assertEqual(run.call_args.args[1]["semantic_sampling"], {"max_tokens": 100, "min_tokens": 100})
         with self.assertRaisesRegex(ValueError, "只支持直接生成"):
             self.nodes.YuE2GenerateSong().generate(
                 self.model, "style", "lyrics", "full", 1, 1, 1,

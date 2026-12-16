@@ -222,6 +222,12 @@ Object.assign(window, {localInputReference, inputHasSource, clearLocalInputRefer
 
 function formObject(form) {
   const data = Object.fromEntries(new FormData(form).entries());
+  if (data.yue2_max_seconds !== undefined) {
+    const seconds = Number(data.yue2_max_seconds);
+    delete data.yue2_max_seconds;
+    if (!Number.isInteger(seconds) || seconds < 0 || seconds > 360) throw new Error('歌曲时长上限必须是 0 到 360 的整数');
+    if (seconds) data.semantic_sampling = {min_tokens: Math.min(200, seconds * 25), max_tokens: seconds * 25};
+  }
   if (data.seed !== undefined) data.seed = safeSeed(data.seed);
   if (data.candidates !== undefined) data.candidates = Number(data.candidates);
   for (const key of ['cfg_scale', 'memory_budget_gib', 'nar_query_chunk_size', 'style_model_scale']) if (data[key] !== undefined) data[key] = Number(data[key]);
