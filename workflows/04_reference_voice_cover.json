@@ -19,6 +19,6 @@
     {"id":3,"title":"3. 选择参考干声并转换音色","bounding":[750,700,1060,200],"color":"#a15b85","font_size":24,"flags":{}}
   ],
   "config": {},
-  "extra": {"frontendVersion":"1.28.7"},
+  "extra": {"frontendVersion":"1.28.7","ds":{"scale":0.51,"offset":[221,353]}},
   "version": 0.4
 }

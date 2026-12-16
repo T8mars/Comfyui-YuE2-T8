@@ -15,6 +15,6 @@
     {"id":2,"title":"2. 风格 LoRA 当前使用直接生成，强度从 0.2–0.4 试听","bounding":[530,30,1130,780],"color":"#3f789e","font_size":24,"flags":{}}
   ],
   "config": {},
-  "extra": {"frontendVersion":"1.28.7"},
+  "extra": {"frontendVersion":"1.28.7","ds":{"scale":0.71,"offset":[125,135]}},
   "version": 0.4
 }

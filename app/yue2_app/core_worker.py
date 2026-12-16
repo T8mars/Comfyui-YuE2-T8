@@ -147,8 +147,6 @@ def create_pipe(root: Path, request: dict):
             raise ValueError("这个歌曲风格模型首期只通过了“直接生成”模式，请将规划模式设为直接生成")
         adapter, _ = library.revision_file(model_asset_id)
         nar = resource_directory(root) / "nar_lora_joint_v4.pt"
-        if name == yue2_models.DEFAULT and not nar.is_file():
-            raise ValueError("这个风格模型需要 v4 NAR 配套资源，请先在训练工作台安装")
         scale = float(request.get("style_model_scale", 1.0))
         expected_ar = inspect_adapter(adapter, scale=scale)
         yue2_models.check_adapter(name, expected_ar["metadata"])
@@ -157,6 +155,12 @@ def create_pipe(root: Path, request: dict):
             raise ValueError("歌曲风格模型与训练记录不一致")
         if name == yue2_models.FTW and expected_ar["metadata"].get("base") != yue2_models.provenance(root, name, vae=False):
             raise ValueError("4.6B LoRA 缺少匹配的训练来源")
+        # A zero-strength A/B control must not install the 3B acoustic
+        # companion either. It replaces input/output layers even at AR scale 0.
+        if scale == 0:
+            return pipe
+        if name == yue2_models.DEFAULT and not nar.is_file():
+            raise ValueError("这个风格模型需要 v4 NAR 配套资源，请先在训练工作台安装")
         expected_nar = None if name == yue2_models.FTW else {"sha256": file_sha256(nar), "bytes": nar.stat().st_size, "rank": 32,
                         "merged_linears": 196, "io_replaced": True,
                         "scaling_convention": "weight_plus_scale_times_B_matmul_A"}

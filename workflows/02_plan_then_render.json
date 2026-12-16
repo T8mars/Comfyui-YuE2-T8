@@ -6,5 +6,5 @@
     {"id":3,"type":"YuE2RenderPlan","pos":[850,70],"size":[390,320],"flags":{},"order":2,"mode":0,"inputs":[{"name":"model","type":"YUE2_MODEL","link":2},{"name":"plan","type":"YUE2_PLAN","link":3}],"outputs":[{"name":"audio","type":"AUDIO","links":[4]},{"name":"result","type":"YUE2_RESULT","links":null},{"name":"metadata","type":"STRING","links":null}],"properties":{"Node name for S&R":"YuE2RenderPlan"},"widgets_values":[true,""]},
     {"id":4,"type":"PreviewAudio","pos":[1300,80],"size":[420,150],"flags":{},"order":3,"mode":0,"inputs":[{"name":"audio","type":"AUDIO","link":4}],"outputs":[{"name":"audio","type":"AUDIO","links":null}],"properties":{"Node name for S&R":"PreviewAudio","cnr_id":"comfy-core"},"widgets_values":[]}
   ],
-  "links":[[1,1,0,2,0,"YUE2_MODEL"],[2,1,0,3,0,"YUE2_MODEL"],[3,2,0,3,1,"YUE2_PLAN"],[4,3,0,4,0,"AUDIO"]],"groups":[],"config":{},"extra":{"frontendVersion":"1.28.7"},"version":0.4
+  "links":[[1,1,0,2,0,"YUE2_MODEL"],[2,1,0,3,0,"YUE2_MODEL"],[3,2,0,3,1,"YUE2_PLAN"],[4,3,0,4,0,"AUDIO"]],"groups":[],"config":{},"extra":{"frontendVersion":"1.28.7","ds":{"scale":0.68,"offset":[155,265]}},"version":0.4
 }

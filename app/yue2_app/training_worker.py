@@ -124,7 +124,10 @@ def preview(root: Path, ctx: JobContext, request: dict) -> dict:
                      style_model_scale=float(request.get("style_model_scale", 1.0)), candidates=1)
     add_upstream(root)
     result = run_generate(root, ctx, generated)
-    return {**result, "run_id": run["id"], "model_asset_id": model_asset_id}
+    return {**result, "run_id": run["id"], "model_asset_id": model_asset_id,
+            "style_model_scale": generated["style_model_scale"],
+            "preview_step": selected_step or (
+                run["config"].get("selected_step") if model_asset_id == run.get("model_asset_id") else None)}
 
 
 def migrate_existing(root: Path, ctx: JobContext, _request: dict) -> dict:

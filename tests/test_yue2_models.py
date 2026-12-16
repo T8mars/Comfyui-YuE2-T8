@@ -87,6 +87,29 @@ class BackboneTests(unittest.TestCase):
         with self.assertRaises(ValueError):
             core_worker.check_plan(modern, FTW)
 
+    def test_zero_scale_never_changes_either_tower(self):
+        import sys
+        from unittest.mock import Mock
+        for name in (ym.DEFAULT, ym.FTW):
+            meta = {"model_type": "yue2_ar_lora", "yue2_model": name, "supported_cot": ["off"]}
+            library = Mock()
+            library.get_asset.return_value = {"kind": "model", "metadata": meta}
+            library.revision_file.return_value = (Path("adapter"), None)
+            pipeline = Mock()
+            pipeline.from_pretrained.return_value = SimpleNamespace(weights={}, model_transform=None)
+            with (patch.dict(sys.modules, {"yue2": SimpleNamespace(YuE2Pipeline=pipeline)}),
+                  patch.object(core_worker, "model_paths", return_value={"model": "model", "vae": "vae"}),
+                  patch.object(core_worker, "generation_provenance"),
+                  patch.object(core_worker, "loading_mode", return_value="staged"),
+                  patch("app.yue2_app.asset_library.AssetLibrary", return_value=library),
+                  patch("app.yue2_app.yue2_adapter.inspect_adapter", return_value={"metadata": meta}),
+                  patch.object(ym, "provenance", return_value=None)):
+                pipe = core_worker.create_pipe(Path("."), dict(yue2_model=name, cot="off",
+                      style_model_asset_id="test", style_model_scale=0.0))
+            self.assertIsNone(pipe.model_transform)
+            self.assertNotIn("nar_companion", pipe.weights)
+            self.assertNotIn("style_adapter", pipe.weights)
+
     def test_adapter_identity_and_legacy_companion(self):
         ym.check_adapter(ym.DEFAULT, {})
         ym.check_adapter(ym.FTW, FTW)

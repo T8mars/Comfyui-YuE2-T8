@@ -15,6 +15,6 @@
     {"id":2,"title":"2. 训练完成后直接翻唱；低八度填写 -12","bounding":[560,70,1080,610],"color":"#3f789e","font_size":24,"flags":{}}
   ],
   "config": {},
-  "extra": {"frontendVersion":"1.28.7"},
+  "extra": {"frontendVersion":"1.28.7","ds":{"scale":0.73,"offset":[128,189]}},
   "version": 0.4
 }

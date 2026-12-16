@@ -9,5 +9,5 @@
     {"id":3,"type":"PreviewAudio","pos":[960,80],"size":[420,150],"flags":{},"order":2,"mode":0,"inputs":[{"name":"audio","type":"AUDIO","link":2}],"outputs":[{"name":"audio","type":"AUDIO","links":null}],"properties":{"Node name for S&R":"PreviewAudio","cnr_id":"comfy-core"},"widgets_values":[]}
   ],
   "links":[[1,1,0,2,0,"YUE2_MODEL"],[2,2,0,3,0,"AUDIO"]],
-  "groups":[],"config":{},"extra":{"frontendVersion":"1.28.7"},"version":0.4
+  "groups":[],"config":{},"extra":{"frontendVersion":"1.28.7","ds":{"scale":0.82,"offset":[103,151]}},"version":0.4
 }

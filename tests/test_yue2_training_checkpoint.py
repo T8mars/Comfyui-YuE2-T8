@@ -79,6 +79,21 @@ class CheckpointTests(unittest.TestCase):
         self.assertIs(_training_codec_window(short, 768, np.random.default_rng(1)), short)
         self.assertIs(_validation_codec_windows(short, 768)[0], short)
 
+    def test_winning_step_survives_chart_limit_and_resume(self):
+        from app.yue2_app.yue2_trainer import _trim_history, _best_validation_step
+        history = []
+        for step in range(1, 2066):
+            history.append({"step": step, "validation_loss": {60: 3.99, 200: 5.5, 2060: 3.99}.get(step)})
+            _trim_history(history)
+        self.assertEqual(len(history), 2000)
+        self.assertEqual(_best_validation_step(history, 2065), (60, 3.99))
+        self.assertEqual(history[-1]["step"], 2065)
+        history = list(history)
+        history.append({"step": 2066, "validation_loss": 3.75})
+        _trim_history(history)
+        self.assertEqual(_best_validation_step(history, 2066), (2066, 3.75))
+        self.assertEqual(len(history), 2000)
+
     def test_best_validation_checkpoint_is_selected_deterministically(self):
         from app.yue2_app.yue2_trainer import _best_validation_step
         history = [

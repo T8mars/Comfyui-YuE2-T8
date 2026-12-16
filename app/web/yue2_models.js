@@ -18,6 +18,22 @@
       option.hidden = option.disabled = mismatched;
     }
     if (select.selectedOptions[0]?.disabled) select.value = '';
+    const mode = select.form?.elements.namedItem('cot');
+    if (mode) {
+      if (select.value) mode.value = 'off';
+      for (const option of mode.options) {
+        if (option.value === 'off') continue;
+        option.disabled = !!select.value;
+        option.title = select.value ? '请先取消歌曲风格 LoRA' : '';
+      }
+    }
+  }
+  function restore(panel, name, legacy = false) {
+    const field = fields.get(panel);
+    if (!field) return;
+    field.select.value = name === ftw ? ftw : base;
+    update(panel);
+    if (panel === 'create') matchStyle(document.querySelector('#create-form [data-style-model]'), legacy);
   }
   function update(panel) {
     const {box,select,info,engine} = fields.get(panel);
@@ -71,7 +87,11 @@
     if (state && engine) new MutationObserver(() => update(panel)).observe(state,{attributes:true,attributeFilter:['class']});
     select.onchange = () => {
       update(panel);
-      if (panel === 'create') matchStyle(form.querySelector('[data-style-model]'));
+      if (panel === 'create') {
+        const style = form.querySelector('[data-style-model]');
+        if (style) delete style.dataset.pendingModelId;
+        matchStyle(style);
+      }
     };
     box.querySelector('button').onclick = async () => {
       path.hidden = !path.hidden;
@@ -80,6 +100,8 @@
     };
     update(panel);
   }
-  window.yue2Models = {value,refresh,matchStyle};
+  const style = document.querySelector('#create-form [data-style-model]');
+  style?.form?.querySelector('[name=cot]')?.addEventListener('change', () => matchStyle(style));
+  window.yue2Models = {value,refresh,matchStyle,restore};
   matchStyle(document.querySelector('#create-form [data-style-model]'), true);
 })();

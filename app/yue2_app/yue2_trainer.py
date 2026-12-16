@@ -222,6 +222,20 @@ def _best_validation_step(history: list[dict], fallback: int) -> tuple[int, floa
     return int(selected["step"]), float(selected["validation_loss"])
 
 
+def _trim_history(history: list[dict], limit: int = 2000) -> None:
+    """Keep the winning validation point even after it leaves the chart window."""
+    if len(history) <= limit:
+        return
+    overflow = len(history) - limit
+    if any(row.get("validation_loss") is not None for row in history[:overflow]):
+        best_step, score = _best_validation_step(history, 0)
+        if score is not None and best_step <= history[overflow - 1]["step"]:
+            winner = next(row for row in history if row["step"] == best_step)
+            history[:] = [winner] + history[overflow + 1:]
+            return
+    del history[:overflow]
+
+
 def _loss(model, ids, prefix_length: int, *, gradient: bool):
     import torch
     import torch.nn.functional as F
@@ -367,7 +381,7 @@ def train(root: Path, run: dict, prepared: Path, ctx) -> dict:
                 losses.append(float(_loss(model, ids, prefix_length, gradient=False)))
         return sum(losses) / len(losses)
 
-    def checkpoint(step: int, validation_loss: float | None):
+    def checkpoint(step: int, validation_loss: float | None, pausing: bool):
         nonlocal best
         if validation_loss is not None and (best is None or validation_loss < best):
             best = validation_loss
@@ -383,7 +397,7 @@ def train(root: Path, run: dict, prepared: Path, ctx) -> dict:
                                    "manifest_sha256": sha256(destination / "manifest.json")})
         run_config = {**config, **prompt_defaults, "prepared": str(prepared), "last_checkpoint": str(destination),
                       "training_identity": training_identity, "history": history, "best_validation": best}
-        AssetLibrary(root).update_training_run(run["id"], state="paused" if ctx.pause_requested() else "running",
+        AssetLibrary(root).update_training_run(run["id"], state="paused" if pausing else "running",
                                                config=run_config)
         return manifest
 
@@ -412,14 +426,17 @@ def train(root: Path, run: dict, prepared: Path, ctx) -> dict:
             validation_loss = evaluate()
         history.append({"step": step, "train_loss": step_loss, "validation_loss": validation_loss,
                         "learning_rate": rate, "seconds": time.perf_counter() - started})
-        history[:] = history[-2000:]
-        ctx.update("yue2_training", completed=step, total=config["steps"],
+        _trim_history(history)
+        ctx.update("yue2_training", completed=step, total=config["steps"], message=f"正在训练 · 第 {step} 步",
                    progress=step / config["steps"], train_loss=step_loss,
                    validation_loss=validation_loss, history=history[-200:], resumable=True)
+        # A pause arriving after this decision belongs to the next step.
+        # Otherwise it could report a directory that was never written.
+        pausing = ctx.pause_requested()
         should_save = (step % config["save_every"] == 0 or step == config["steps"]
-                       or validation_loss is not None or ctx.pause_requested())
-        manifest = checkpoint(step, validation_loss) if should_save else None
-        if ctx.pause_requested():
+                       or validation_loss is not None or pausing)
+        manifest = checkpoint(step, validation_loss, pausing) if should_save else None
+        if pausing:
             return {"paused": True, "step": step, "checkpoint": str(checkpoints / f"step-{step:08d}"),
                     "manifest": manifest, "history": history, "best_validation": best}
         ctx.check_cancelled()

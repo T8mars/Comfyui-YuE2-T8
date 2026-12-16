@@ -42,10 +42,11 @@ function readAssistantResult() {
 }
 function captureDraft(panel) {
   if (panel === 'assistant') return {defaults_version: 2, values: assistantValues(), result: readAssistantResult(), job_id: assistant.job?.id || null, result_edited: assistant.resultEdited, result_job_id: assistant.resultJobId};
-  if (panel === 'create') {const form=formFields($('#create-form')),model=$('#create-form [data-style-model]');if(model?.dataset.pendingModelId)form.style_model_asset_id=model.dataset.pendingModelId;return {form};}
-  if (panel === 'plan') return {form: formFields($('#plan-form')), abc: $('#plan-abc').value,
+  const yue2_model = window.yue2Models.value(panel);
+  if (panel === 'create') {const form=formFields($('#create-form')),model=$('#create-form [data-style-model]');if(model?.dataset.pendingModelId)form.style_model_asset_id=model.dataset.pendingModelId;return {yue2_model, form};}
+  if (panel === 'plan') return {yue2_model, form: formFields($('#plan-form')), abc: $('#plan-abc').value,
     exact: $('#plan-exact').checked, plan: planState ? {source: planState.source || 'saved_exact', abc_status: planState.abc_status || null, plan_dir: planState.plan_dir || null, request: planState.request || {}} : null};
-  return {abc: $('#cover-abc').value, lyrics: $('#cover-lyrics').value, style: $('#cover-style').value,
+  return {yue2_model, abc: $('#cover-abc').value, lyrics: $('#cover-lyrics').value, style: $('#cover-style').value,
     seed: $('#cover-seed').value, random_seed: $('#cover-random-seed').checked, last_seed: $('#cover-seed-used').dataset.seed || null,
     mode: $('#cover-mode').value, instrumental: $('#cover').dataset.instrumental === 'true', visible: !$('#cover-review').classList.contains('hidden')};
 }
@@ -60,10 +61,13 @@ function applyDraft(panel, draft) {
   } else if (panel === 'create') {
     const model=$('#create-form [data-style-model]'),id=String(draft.form?.style_model_asset_id||'');
     if(model){delete model.dataset.pendingModelId;if(id&&![...model.options].some(option=>option.value===id))model.dataset.pendingModelId=id;}
-    putFields($('#create-form'), draft.form); updateInstrumental('create');
+    putFields($('#create-form'), draft.form);
+    window.yue2Models.restore('create', draft.yue2_model, !draft.yue2_model);
+    updateInstrumental('create');
   } else if (panel === 'plan') {
     putFields($('#plan-form'), draft.form);
     planState = draft.plan || null;
+    window.yue2Models.restore('plan', draft.yue2_model || planState?.request?.yue2_model);
     $('#plan-abc').value = draft.abc || '';
     const imported = planState?.source === 'imported_abc';
     $('#plan-exact').checked = Boolean(draft.exact && !imported);
@@ -74,6 +78,7 @@ function applyDraft(panel, draft) {
     updateInstrumental('plan');
   } else {
     for (const key of ['abc', 'lyrics', 'style', 'seed']) if (draft[key] !== undefined) $(`#cover-${key}`).value = draft[key];
+    window.yue2Models.restore('cover', draft.yue2_model);
     $('#cover-random-seed').checked = draft.random_seed === true;
     window.setCoverSeedUsed?.(draft.last_seed);
     window.refreshCoverSeedMode?.();

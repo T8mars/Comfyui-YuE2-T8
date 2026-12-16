@@ -422,8 +422,8 @@
     catch(error){if(revision===styleModelsLoadRevision)showError($('#create-result'),new Error(`歌曲风格模型读取失败：${error.message}`));return;}
     if(revision!==styleModelsLoadRevision)return;
     $$('[data-style-model]').forEach(select => {
-      const previous=select.dataset.pendingModelId||select.value; select.innerHTML='<option value="">使用原版 YuE2</option>'+models.map(model=>`<option value="${model.id}" data-backbone="${escapeHtml(model.metadata?.yue2_model||'YuE2-3B')}">${escapeHtml(model.title)} · ${model.metadata?.yue2_model==='YuE2-RS-FTW-4.6B_v2'?'4.6B v2':'3B'} · ${Number(model.metadata?.completed_training_steps)||'?'} 步 · ${new Date(Number(model.created_at)*1000).toLocaleDateString('zh-CN')} · ${String(model.id).slice(0,6)} · 仅直接生成</option>`).join(''); select.value=previous;window.yue2Models?.matchStyle(select,!!select.dataset.pendingModelId);delete select.dataset.pendingModelId;
-      select.onchange=()=>{ if(select.value){ const mode=select.closest('form')?.querySelector('[name=cot]'); if(mode) mode.value='off'; } };
+      const previous=select.dataset.pendingModelId||select.value; select.innerHTML='<option value="">不加载风格 LoRA</option>'+models.map(model=>`<option value="${model.id}" data-backbone="${escapeHtml(model.metadata?.yue2_model||'YuE2-3B')}">${escapeHtml(model.title)} · ${model.metadata?.yue2_model==='YuE2-RS-FTW-4.6B_v2'?'4.6B v2':'3B'} · ${Number(model.metadata?.selected_validation_step||model.metadata?.checkpoint_step||model.metadata?.completed_training_steps)||'?'} 步 · ${new Date(Number(model.created_at)*1000).toLocaleDateString('zh-CN')} · ${String(model.id).slice(0,6)} · 仅直接生成</option>`).join(''); select.value=previous;window.yue2Models?.matchStyle(select,!!select.dataset.pendingModelId);delete select.dataset.pendingModelId;
+      select.onchange=()=>{ delete select.dataset.pendingModelId; window.yue2Models?.matchStyle(select); };
     });
   }
 
@@ -487,7 +487,7 @@
     if(channel==='preview'){
       setTrainingStage(4);
       if(!TERMINAL.has(job.status))$('#training-result').innerHTML='<article class="result-card"><b>正在生成检查点短试听</b><p class="meta">训练任务保持原状态；试听完成后会在这里直接显示播放器。</p></article>';
-      if(job.status==='complete'){const result=job.result||{},modelId=result.model_asset_id||'',disabled=modelId?'':' disabled',relative=relativeAudio(job,result.audio||result.candidates?.[0]?.audio),playerMarkup=relative?`<audio controls preload="metadata" aria-label="YuE2 检查点短试听" src="${audioUrl(job.id,relative)}"></audio><a class="ghost compact" href="${audioUrl(job.id,relative)}" download>下载试听</a>`:'<p class="meta">试听任务已完成，请到历史任务查看输出。</p>';$('#training-result').innerHTML=`<article class="result-card training-preview-result"><b>检查点短试听已生成</b><p class="meta">这段试听用于快速检查曲风模型，长度和编排不代表完整歌曲。</p>${playerMarkup}<div class="toolbar"><button class="primary" data-use-trained-model="${escapeHtml(modelId)}"${disabled}>发送到歌曲创作</button><button class="ghost" data-preview-training>重新生成试听</button></div></article>`;}
+      if(job.status==='complete'){const result=job.result||{},previewScale=Number(result.style_model_scale),hasScale=Number.isFinite(previewScale)&&previewScale>=0&&previewScale<=2,modelId=result.model_asset_id||'',disabled=modelId?'':' disabled',relative=relativeAudio(job,result.audio||result.candidates?.[0]?.audio),playerMarkup=relative?`<audio controls preload="metadata" aria-label="YuE2 检查点短试听" src="${audioUrl(job.id,relative)}"></audio><a class="ghost compact" href="${audioUrl(job.id,relative)}" download>下载试听</a>`:'<p class="meta">试听任务已完成，请到历史任务查看输出。</p>';$('#training-result').innerHTML=`<article class="result-card training-preview-result"><b>检查点试听已生成</b><p class="meta">${Number(result.preview_step)?'第 '+Number(result.preview_step)+' 步 · ':''}${hasScale?'强度 '+previewScale.toFixed(2)+' · ':''}${result.truncated?.semantic?'已达到试听上限，可延长试听。':'可发送到歌曲创作。'}</p>${playerMarkup}<div class="toolbar"><button class="primary" data-preview-scale="${hasScale?previewScale:''}" data-use-trained-model="${escapeHtml(modelId)}"${disabled}>发送到歌曲创作</button><button class="ghost" data-preview-training>重新生成试听</button></div></article>`;}
       if(job.status==='failed'||job.status==='cancelled')showError($('#training-result'),new Error(job.error||stageLabel(job.status)));
       return;
     }
@@ -511,7 +511,7 @@
     }
     if(job.kind==='yue2_train') setTrainingStage(job.status==='complete'?4:3);
     if(job.status==='complete'&&job.kind==='yue2_prepare') $('#start-training').disabled=false;
-    if(job.status==='complete'&&job.kind==='yue2_train') { const modelId=job.result?.model_asset_id||job.result?.model_asset?.id||currentRun?.model_asset_id||'',disabled=modelId?'':' disabled';$('#training-result').innerHTML=`<article class="result-card"><b>歌曲风格模型已保存到资产库</b><p class="meta">生成时会自动配对固定的 v4 NAR。先生成一段约 10 秒的短试听检查模型，再决定是否用于完整歌曲。</p><div class="toolbar"><button class="primary" data-preview-training>生成短试听</button><button class="ghost" data-use-trained-model="${escapeHtml(modelId)}"${disabled}>发送到歌曲创作</button></div></article>`;}
+    if(job.status==='complete'&&job.kind==='yue2_train') { const modelId=job.result?.model_asset_id||job.result?.model_asset?.id||currentRun?.model_asset_id||'',disabled=modelId?'':' disabled';$('#training-result').innerHTML=`<article class="result-card"><b>歌曲风格模型已保存到资产库</b><p class="meta">${(job.result?.yue2_model||job.yue2_model||currentRun?.config?.yue2_model)==='YuE2-RS-FTW-4.6B_v2'?'4.6B v2 使用内置声学层。':'3B 配套使用 v4 声学权重。'}${job.result?.selected_step?'已导出第 '+Number(job.result.selected_step)+' 步。':''}用相同的歌词和种子对照试听。强度设为 0 可听底模原声。</p><div class="toolbar"><button class="primary" data-preview-training>试听所选检查点</button><button class="ghost" data-use-trained-model="${escapeHtml(modelId)}"${disabled}>发送到歌曲创作</button></div></article>`;}
     if(job.status==='failed'||job.status==='cancelled') showError($('#training-result'),new Error(job.error||stageLabel(job.status)));
   }
   function clearTrainingChannel(channel, jobId) {
@@ -526,9 +526,14 @@
   }
   async function submitTrainingJob(kind,request){const runId=String(request.run_id||''),channel=kind==='yue2_preview'?'preview':['yue2_prepare','yue2_train'].includes(kind)?'training':'auxiliary',job=await api('/api/jobs',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({kind,request,source:'webui',client_request_id:crypto.randomUUID(),result_panel:'training'})});if(channel==='preview'){trainingPreviewJobId=job.id;trainingPreviewRunId=runId;savedValue('training-preview-job',job.id);savedValue('training-preview-run',runId);}else if(channel==='training'){trainingJobsByRun.set(runId,job.id);if(currentRun?.id===runId){trainingJobId=job.id;savedValue('training-job',job.id);}}else auxiliaryTrainingJobId=job.id;updateTrainingJob(job,runId,channel);return job;}
   async function loadRunCheckpoints(runId){
-    const select=$('#training-checkpoint-select'),previous=select.dataset.runId===runId?select.value:'';select.dataset.runId=runId;select.disabled=true;select.innerHTML='<option value="">正在读取检查点…</option>';
+    const select=$('#training-checkpoint-select');
+    if(select.dataset.runId!==runId || select.dataset.state!==currentRun?.state)delete select.dataset.lastStep;
+    const previous=select.dataset.lastStep;
+    select.dataset.state=currentRun?.state||'';
+    select.onchange=()=>{select.dataset.lastStep=select.value;};
+    select.dataset.runId=runId;select.disabled=true;select.innerHTML='<option value="">正在读取检查点…</option>';
     if(!runId){select.innerHTML='<option value="">尚无检查点</option>';return;}
-    try{const result=await api(`/api/workbench/training-runs/${encodeURIComponent(runId)}/checkpoints`);if(currentRun?.id!==runId)return;select.innerHTML=result.checkpoints.length?result.checkpoints.map(item=>`<option value="${item.step}" ${!previous&&item.current?'selected':''}>第 ${item.step} 步${item.current?' · 当前':''}</option>`).join(''):'<option value="">尚无检查点</option>';if(previous&&result.checkpoints.some(item=>String(item.step)===previous))select.value=previous;select.disabled=!result.checkpoints.length;}
+    try{const result=await api(`/api/workbench/training-runs/${encodeURIComponent(runId)}/checkpoints`);if(currentRun?.id!==runId)return;select.innerHTML=result.checkpoints.length?result.checkpoints.map(item=>`<option value="${item.step}" ${!previous&&item.current?'selected':''}>第 ${item.step} 步${item.current?(currentRun.state==='complete'?' · 已导出':' · 当前'):''}</option>`).join(''):'<option value="">尚无检查点</option>';if(previous&&result.checkpoints.some(item=>String(item.step)===previous))select.value=previous;select.disabled=!result.checkpoints.length;}
     catch(error){if(currentRun?.id===runId){select.innerHTML='<option value="">检查点读取失败</option>';select.title=error.message;}}
   }
   function trainingModelCard(run, model){
@@ -599,7 +604,7 @@
       if(!items.some(item=>item.split==='train')||!items.some(item=>item.split==='validation'))throw new Error('训练集和验证集都不能为空；请把至少一首歌改为验证集');
       status.textContent='检查通过，正在固定素材快照并启动后台预处理…';
       const snapshot=await api('/api/workbench/snapshots',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({title:`${form.title} · 固定素材`,training_kind:'yue2_style',items,options:{yue2_model:form.yue2_model,default_style:form.style,default_lyrics:form.lyrics||'',rights_confirmed:true,rights_statement:'用户确认有权使用所选音乐进行模型训练',rights_confirmed_at:new Date().toISOString()}})});
-      const config={yue2_model:form.yue2_model,rank:Number(form.rank),steps:Number(form.steps),gradient_accumulation:Number(form.gradient_accumulation),learning_rate:Number(form.learning_rate),default_style:form.style,default_lyrics:form.lyrics||'',user_fraction:.7,warmup_steps:50,schedule_steps:Number(form.steps),validate_every:100,save_every:100,seed:831001};
+      const config={yue2_model:form.yue2_model,rank:Number(form.rank),steps:Number(form.steps),gradient_accumulation:Number(form.gradient_accumulation),learning_rate:Number(form.learning_rate),default_style:form.style,default_lyrics:form.lyrics||'',user_fraction:.7,warmup_steps:50,schedule_steps:Number(form.steps),validate_every:Math.min(100,Math.max(1,Math.ceil(Number(form.steps)/10))),save_every:100,seed:831001};
       currentRun=await api('/api/workbench/training-runs',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({title:form.title,training_kind:'yue2_style',snapshot_id:snapshot.id,config})});
       savedValue('training-run',currentRun.id);$('#training-run-title').textContent=currentRun.title;$('#start-training').disabled=true;await submitTrainingJob('yue2_prepare',{run_id:currentRun.id});
       status.dataset.state='busy';status.textContent='快照已创建，后台正在预处理。进度会显示在页面顶部和下方训练记录中。';
@@ -624,20 +629,25 @@
       const data=Object.fromEntries(new FormData($('#training-form'))),memory=Number($('[data-generation-memory]')?.value||23.5);
       data.style=currentRun.config?.default_style||'instrumental music';data.lyrics=currentRun.config?.default_lyrics||'[instrumental]';
       const selectedStep=Number($('#training-checkpoint-select').value||0);
-      await submitTrainingJob('yue2_preview',{run_id:currentRun.id,project_id:currentProjectId||undefined,checkpoint_step:selectedStep||undefined,model_asset_id:selectedStep?undefined:(currentRun.model_asset_id||undefined),style_model_scale:Number($('#training-style-scale').value),generate:{style:data.style||'instrumental music',lyrics:data.lyrics||'[instrumental]',cot:'off',seed:831001,cfg_scale:1.01,candidates:1,backend:'torch-eager',memory_budget_gib:memory,model_loading:window.generationModelLoading?.()||'auto',offload_ar:true,nar_attention:'sdpa',nar_query_chunk_size:256,semantic_sampling:{min_tokens:200,max_tokens:256}}});
+      const useExport=currentRun.state==='complete' && currentRun.model_asset_id && selectedStep===currentRun.config?.selected_step;
+      await submitTrainingJob('yue2_preview',{run_id:currentRun.id,project_id:currentProjectId||undefined,checkpoint_step:useExport?undefined:selectedStep||undefined,model_asset_id:selectedStep&&!useExport?undefined:(currentRun.model_asset_id||undefined),style_model_scale:Number($('#training-style-scale').value),generate:{style:data.style||'instrumental music',lyrics:data.lyrics||'[instrumental]',cot:'off',seed:831001,cfg_scale:1.01,candidates:1,backend:'torch-eager',memory_budget_gib:memory,model_loading:window.generationModelLoading?.()||'auto',offload_ar:true,nar_attention:'sdpa',nar_query_chunk_size:256,semantic_sampling:{min_tokens:200,max_tokens:25*Number($('#training-preview-duration').value)}}});
     } catch(error) { showError($('#training-result'),error); }
   }
   $('#training-preview-checkpoint').onclick=previewTrainingRun;
   const trainingPresets={quick:{rank:8,steps:200,gradient_accumulation:1,learning_rate:.00015},standard:{rank:16,steps:800,gradient_accumulation:2,learning_rate:.0001},quality:{rank:32,steps:1600,gradient_accumulation:2,learning_rate:.00008}};
   $('#training-preset').onchange=event=>{const preset=trainingPresets[event.target.value];if(preset)for(const[key,value]of Object.entries(preset))$('#training-form').elements[key].value=value;saveTrainingDraft();};
-  function useStyleModel(assetId){
+  function useStyleModel(assetId,previewScale){
     const select=$('#create-form [data-style-model]');
     if(!assetId||!select?.querySelector(`option[value="${CSS.escape(assetId)}"]`)){showError($('#training-result'),new Error('歌曲风格模型尚未载入，请刷新资产库后重试'));return;}
+    delete select.dataset.pendingModelId;
+    if(previewScale!==undefined && previewScale!=='' && Number.isFinite(Number(previewScale))){
+      $('#create-form [name=style_model_scale]').value=previewScale;
+    }
     select.value=assetId;window.yue2Models?.matchStyle(select,true);$('#create-form [name=cot]').value='off';window.assistantDraftChanged?.('create');$('.tab[data-tab="create"]').click();
   }
   document.addEventListener('click',async event=>{
     if(event.target.closest('[data-preview-training]'))previewTrainingRun();
-    const trained=event.target.closest('[data-use-trained-model]');if(trained){const assetId=trained.dataset.useTrainedModel||'';loadAssets().then(()=>useStyleModel(assetId));}
+    const trained=event.target.closest('[data-use-trained-model]');if(trained){const assetId=trained.dataset.useTrainedModel||'';loadAssets().then(()=>useStyleModel(assetId,trained.dataset.previewScale));}
     const openModel=event.target.closest('[data-open-trained-model]');if(openModel){try{await api(`/api/workbench/training-runs/${encodeURIComponent(openModel.dataset.openTrainedModel)}/open`,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({target:'model'})});}catch(error){alert(error.message);}}
     const copyModel=event.target.closest('[data-copy-trained-model-path]');if(copyModel){const path=copyModel.dataset.copyTrainedModelPath||'';try{await navigator.clipboard.writeText(path);copyModel.textContent='已复制位置';}catch{alert(path);}}
   });
