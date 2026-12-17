@@ -141,7 +141,11 @@ def _gdn_with_query(mixer, hidden):
     # The upstream GDN exposes only its output. Recover the query channels alone,
     # leaving the recurrence, gates, output projection and kernel dispatch to Transformers.
     width = mixer.key_dim
-    projected = F.linear(hidden, mixer.in_proj_qkv.weight[:width]).transpose(1, 2)
+    if getattr(mixer.in_proj_qkv, "comfy_cast_weights", False):
+        # A dynamic ComfyUI layer may keep its uncast weight on the CPU.
+        projected = mixer.in_proj_qkv(hidden)[..., :width].transpose(1, 2)
+    else:
+        projected = F.linear(hidden, mixer.in_proj_qkv.weight[:width]).transpose(1, 2)
     conv = mixer.conv1d
     bias = None if conv.bias is None else conv.bias[:width]
     kernel = getattr(mixer, "causal_conv1d_fn", qwen.causal_conv1d_fn)

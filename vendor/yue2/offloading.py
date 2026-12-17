@@ -15,6 +15,28 @@ def use_cpu_offload(mode, device, budget, physical_memory_gib=None, backend="tor
     return mode == "cpu-offload" or min(float(budget), float(physical)) <= 12
 
 
+def move_tower(model, device, *, acoustic=False, prefill=False):
+    """Keep shared layers resident, evict the inactive tower before loading the next."""
+    music = [model.model.embed_tokens, model.lm_head]
+    sound = []
+    for layer in model.model.layers:
+        for key, component in layer.named_children():
+            (sound if key.startswith("nar_") else music).append(component)
+    idle, active = (music, sound) if acoustic else (sound, music)
+    for component in idle:
+        component.to("cpu")
+    if torch.device(device).type == "cuda":
+        torch.cuda.empty_cache()
+    for component in active:
+        component.to(device)
+    model.model.norm.to(device)
+    model.model.rotary_emb.to(device)
+    # CachedNAR needs position encodings before computing the AR prefix.
+    for module in (model.latent_pos_embed, model.time_embedder, model.vae2llm, model.llm2vae):
+        module.to(device if acoustic or prefill else "cpu")
+    return model
+
+
 def execution_device(model):
     if getattr(model, "_yue2_cpu_offloaded", False):
         return model._yue2_execution_device

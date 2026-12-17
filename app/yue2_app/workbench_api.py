@@ -188,7 +188,11 @@ def training_checkpoints(library: AssetLibrary, run_id: str) -> list[dict]:
     from .yue2_trainer import inspect_training_checkpoint
     run = library.get_training_run(run_id)
     directory = library.home / "training" / run["id"] / "checkpoints"
-    current = Path(str(run.get("config", {}).get("last_checkpoint") or "")).name
+    config = run.get("config", {})
+    saved = int(config.get("selected_step") or 0)
+    # Completed runs export the validation winner, which can precede the last step.
+    current = (f"step-{saved:08d}" if saved and run.get("state") == "complete" else
+               Path(str(config.get("last_checkpoint") or "")).name)
     values = []
     if directory.is_dir():
         for checkpoint in directory.glob("step-[0-9][0-9][0-9][0-9][0-9][0-9][0-9][0-9]"):

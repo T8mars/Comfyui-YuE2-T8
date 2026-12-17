@@ -12,8 +12,10 @@ from .settings import model_directory
 
 KINDS = {"ace_generate", "ace_score", "ace_plan", "ace_cover", "ace_retake",
          "ace_preview", "ace_resume", "ace_transcribe"}
+TRAINING = {"ace_train", "ace_compare", "ace_merge"}
+KINDS.update(TRAINING)
 PRECISIONS = ("int8", "int4", "bf16")
-VERSION = "1.1.14"
+VERSION = "1.6.0"
 COMPONENT = Path(__file__).resolve().parents[2] / "vendor" / "ace_flash"
 
 
@@ -179,6 +181,9 @@ def _normalize(root, kind, request):
         from .asset_library import AssetLibrary
         AssetLibrary(root).get_project(project)
     base = {"project_id": project, "_local_references": request.get("_local_references", [])}
+    if kind in TRAINING:
+        from .ace_training import normalize
+        return normalize(root, kind, request, base, check)
     if kind in {"ace_resume", "ace_retake"}:
         old, status = parent(root, request)
         base.update(parent_job=old["id"], style=old["request"].get("style", ""),
@@ -236,6 +241,11 @@ def _normalize(root, kind, request):
                                                  "kv_mib","gpu_share","audio_gib","gpu","decoder_half","split_vocab"}:
         raise ValueError("ACE 运行参数无效")
     cfg = {"runtime": "vllm", "precision": "auto", "drafter": False, **cfg}
+    if request.get("adapter_aux") and not request.get("adapter"):
+        raise ValueError("请先选择主 LoRA")
+    if request.get("adapter"):
+        from .ace_training import runtime
+        runtime(root, kind, request, cfg, score)
     if cfg["runtime"] not in ("vllm","transformers") or cfg["precision"] not in (*PRECISIONS,"auto"):
         raise ValueError("不支持的后端或精度")
     if cfg["runtime"] == "transformers" and (cfg["precision"] not in ("auto","bf16") or cfg["drafter"]):
@@ -271,7 +281,7 @@ def _normalize(root, kind, request):
         raw["keyscale"]=clean_text(raw["keyscale"],"keyscale")
     opts = user_options(dict(raw, caption=caption, lyrics=lyrics, score=score,
                   seed=request.get("seed",-1), batch=bounded_int("batch", request.get("batch",1),1,4),
-                  abc=kind=="ace_score" or bool(score or (kind!="ace_plan" and request.get("write_score"))),
+                  abc=kind=="ace_score" or bool(score or (kind!="ace_plan" and (request.get("write_score") or cfg.get("lora",{}).get("task") == "abc"))),
                   music=kind not in {"ace_score","ace_plan"}))
     if kind in {"ace_generate", "ace_cover"} and opts.get("sampler", "ab3") == "ab3" and opts.get("steps") == 1:
         raise ValueError("AB3 需要至少 2 个采样步。填 0 使用默认值，或选择 Euler。")

@@ -325,3 +325,15 @@ footer { padding: 30px; border-top: 1px solid #e0e5ed; color: #8a94a5; text-alig
 .cover-seed-receipt p { overflow-wrap: anywhere; }
 .stem-player { margin: 16px 0; }
 .stem-player audio { display: block; width: 100%; margin: 8px 0; }
+
+/* YuE2 model selection */
+.yue2-picker{flex:0 1 25rem;grid-column:1/-1;min-width:0;max-width:100%;align-self:flex-start}
+.yue2-picker[hidden],.yue2-picker output[hidden]{display:none!important}
+.yue2-picker>div{display:flex;align-items:end;flex-wrap:wrap;gap:8px}
+.yue2-picker>div>label{min-width:0;flex:1 1 14rem;margin:0}
+.yue2-picker select{width:100%;max-width:100%;text-overflow:ellipsis}
+.yue2-picker button{white-space:nowrap;min-height:38px}
+.yue2-picker output,.yue2-picker small:not(:empty){display:block;overflow-wrap:anywhere;font-size:13px;line-height:1.6;margin-top:6px}
+.yue2-picker small{color:#b34246}
+#cover-generation-fields .yue2-picker{margin-block:12px}
+#training-form .yue2-picker button{font-size:12px;padding:5px 8px}

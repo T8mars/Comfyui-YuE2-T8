@@ -45,10 +45,11 @@ function readAssistantResult() {
 }
 function captureDraft(panel) {
   if (panel === 'assistant') return {defaults_version: 2, values: assistantValues(), result: readAssistantResult(), job_id: assistant.job?.id || null, result_edited: assistant.resultEdited, result_job_id: assistant.resultJobId};
-  if (panel === 'create') {const form=formFields($('#create-form')),model=$('#create-form [data-style-model]');if(model?.dataset.pendingModelId)form.style_model_asset_id=model.dataset.pendingModelId;return {form, ace:window.aceStudio?.draft(panel)};}
-  if (panel === 'plan') return {ace:window.aceStudio?.draft(panel), form: formFields($('#plan-form')), abc: $('#plan-abc').value,
+  const yue2_model = window.yue2Models.value(panel);
+  if (panel === 'create') {const form=formFields($('#create-form')),model=$('#create-form [data-style-model]');if(model?.dataset.pendingModelId)form.style_model_asset_id=model.dataset.pendingModelId;return {yue2_model, form, ace:window.aceStudio?.draft(panel)};}
+  if (panel === 'plan') return {yue2_model, ace:window.aceStudio?.draft(panel), form: formFields($('#plan-form')), abc: $('#plan-abc').value,
     exact: $('#plan-exact').checked, plan: planState ? {source: planState.source || 'saved_exact', abc_status: planState.abc_status || null, plan_dir: planState.plan_dir || null, request: planState.request || {}} : null};
-  return {ace:window.aceStudio?.draft(panel), abc: $('#cover-abc').value, lyrics: $('#cover-lyrics').value, style: $('#cover-style').value,
+  return {yue2_model, ace:window.aceStudio?.draft(panel), abc: $('#cover-abc').value, lyrics: $('#cover-lyrics').value, style: $('#cover-style').value,
     seed: $('#cover-seed').value, random_seed: $('#cover-random-seed').checked, last_seed: $('#cover-seed-used').dataset.seed || null,
     mode: $('#cover-mode').value, instrumental: $('#cover').dataset.instrumental === 'true', visible: !$('#cover-review').classList.contains('hidden')};
 }
@@ -64,10 +65,13 @@ function applyDraft(panel, draft) {
   } else if (panel === 'create') {
     const model=$('#create-form [data-style-model]'),id=String(draft.form?.style_model_asset_id||'');
     if(model){delete model.dataset.pendingModelId;if(id&&![...model.options].some(option=>option.value===id))model.dataset.pendingModelId=id;}
-    putFields($('#create-form'), draft.form); updateInstrumental('create');
+    putFields($('#create-form'), draft.form);
+    window.yue2Models.restore('create', draft.yue2_model, !draft.yue2_model);
+    updateInstrumental('create');
   } else if (panel === 'plan') {
     putFields($('#plan-form'), draft.form);
     planState = draft.plan || null;
+    window.yue2Models.restore('plan', draft.yue2_model || planState?.request?.yue2_model);
     $('#plan-abc').value = draft.abc || '';
     showPlanAbcStatus('');
     const imported = planState?.source === 'imported_abc';
@@ -83,6 +87,7 @@ function applyDraft(panel, draft) {
       clearFieldMessage(input);
       input.value = draft[key];
     }
+    window.yue2Models.restore('cover', draft.yue2_model);
     $('#cover-random-seed').checked = draft.random_seed === true;
     window.setCoverSeedUsed?.(draft.last_seed);
     window.refreshCoverSeedMode?.();
@@ -826,7 +831,7 @@ async function initAssistant() {
       $(`#${panel}`).addEventListener('input', event => {
         if (event.target.closest('#assistant-config-form') || event.target.type === 'file' || sharedGenerationField(event.target)) return;
         // Conversion controls are local. They are not in the saved melody draft.
-        if (panel === 'cover' && event.target.closest('.creation-options')) return;
+        if (panel === 'cover' && event.target.closest('.creation-options') && !event.target.matches('[data-yue2-model]')) return;
         if (event.target.type === 'checkbox' && event.target.id !== 'cover-random-seed') updateInstrumental(panel);
         if (panel === 'cover' && event.target.id === 'cover-lyrics' && event.target.value.trim()) { $('#cover').dataset.instrumental = 'false'; updateInstrumental('cover'); }
         if (panel === 'assistant') {

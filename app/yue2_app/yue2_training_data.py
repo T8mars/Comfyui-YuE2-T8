@@ -240,7 +240,9 @@ def prepare_snapshot(root: Path, snapshot_id: str, output: Path, ctx=None) -> di
     default_lyrics = str(options.get("default_lyrics", "")).strip()
     if not torch.cuda.is_available():
         raise RuntimeError("YuE2 训练数据准备需要 NVIDIA CUDA")
-    models = model_paths(root, strict=True)
+    from .yue2_models import selected
+    name = selected(options)
+    models = model_paths(root, strict=True, yue2_model=name)
     processor = AutoFeatureExtractor.from_pretrained(models["mert"], trust_remote_code=True,
                                                      local_files_only=True)
     mert = AutoModel.from_pretrained(models["mert"], trust_remote_code=True,
@@ -297,7 +299,7 @@ def prepare_snapshot(root: Path, snapshot_id: str, output: Path, ctx=None) -> di
         total_seconds += end - start
         del waveform, features, codec
         torch.cuda.empty_cache()
-    dataset = {"schema": DATASET_SCHEMA, "snapshot_id": snapshot_id,
+    dataset = {"schema": DATASET_SCHEMA, "snapshot_id": snapshot_id, "yue2_model": name,
                "snapshot_sha256": snapshot["manifest_sha256"], "records": records,
                "seconds": total_seconds, "model": {"mert": PINNED_MODELS["MERT-v2-FullSong"]["revision"],
                "head_sha256": resource_manifest()["files"]["tokenizer_head_joint_v4.pt"]["sha256"]},

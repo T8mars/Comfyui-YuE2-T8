@@ -11,6 +11,7 @@
   <link rel="stylesheet" href="/static/workbench.css">
   <link rel="stylesheet" href="/static/midi_editor.css">
   <link rel="stylesheet" href="/static/ace.css">
+  <link rel="stylesheet" href="/static/ace_training.css">
 </head>
 <body data-active-tab="project">
   <a class="skip-link" href="#main-content">跳到主要内容</a>
@@ -121,7 +122,8 @@
         <div class="model-settings-copy">
           <h3>模型文件夹</h3>
           <p>默认使用整合包内的 <code>models</code>。需要节省当前磁盘空间时，可以填写其他硬盘上的绝对路径；更改前请先等待所有任务结束。</p>
-          <p>所选文件夹需要直接包含 <code>YuE2-3B</code>、<code>YuE2-Vae</code>、<code>SheetSage2</code>、<code>MERT-v2-FullSong</code>、<code>Seed-VC</code>、<code>Demucs</code>、<code>RVC</code>、<code>YuE2-training</code>、<code>MuLaCover</code>、<code>HeartCodec-oss</code>、<code>Qwen3-Embedding-0.6B</code> 与 <code>SymbolicTranscriptor</code>。</p>
+          <p>生成歌曲需要 <code>YuE2-Vae</code> 和至少一个底模。将 <code>YuE2-3B</code> 或 <code>YuE2-RS-FTW-4.6B_v2</code> 放到共享模型库根目录，两个底模可以并存。转谱、换声和训练另需对应资源。</p>
+          <a href="https://huggingface.co/goldhub/YuE2-RS-FTW-4.6B_v2/tree/989cd2a56cdf68c3c4eb0da0831c5e0cdafa1f59" target="_blank" rel="noreferrer">4.6B v2 目录版 · BF16</a>
           <a href="https://huggingface.co/t8star/YuE2-Comfy" target="_blank" rel="noreferrer">打开 Hugging Face 模型仓库</a>
         </div>
         <form id="model-settings-form" class="model-settings-form">
@@ -182,18 +184,82 @@
     </section>
 
     <section id="training" class="panel">
-      <div class="workspace-heading"><div><p class="eyebrow">MODEL TRAINING</p><h2>训练工作台</h2><p>YuE2 负责歌曲风格适配，RVC 负责专用演唱音色；两类模型各自训练和使用。</p></div><button id="training-refresh" class="ghost" type="button"><i class="bi bi-arrow-clockwise"></i> 刷新</button></div>
-      <div class="training-switch"><button class="active" type="button">YuE2 歌曲风格</button><button class="tab" data-tab="voices" type="button">RVC 演唱音色</button></div>
+      <div class="workspace-heading"><div><p class="eyebrow">MODEL TRAINING</p><h2>训练工作台</h2><p>选择训练引擎。不同引擎的模型各自训练和使用。</p></div><div class="training-help-actions"><button type="button" class="ghost compact" data-training-guide="current" aria-haspopup="dialog" aria-controls="training-guide"><i class="bi bi-book" aria-hidden="true"></i> 训练指南</button><button id="training-refresh" class="ghost" type="button"><i class="bi bi-arrow-clockwise"></i> 刷新</button></div></div>
+      <div class="training-switch"><button class="active" id="yuetr-tab" type="button">YuE2 歌曲风格</button><button type="button" id="acetr-tab">ACE Flash</button><button class="tab" data-tab="voices" type="button">RVC 演唱音色</button></div>
+<section id="acetr" aria-label="ACE Flash 训练">
+ <div class="act-layout">
+  <div class="act-card">
+   <h3>训练素材</h3>
+   <label>训练目标<select id="act-task">
+   <option value="abc">ABC · 旋律与记谱</option>
+   <option value="music">Music · 人声与编曲的音乐序列</option>
+   <option value="dit">DiT · 人声质感与伴奏音色</option>
+   </select></label>
+   <p id="act-explain" class="meta"></p>
+   <div id="act-external">
+    <label>原曲录音（可多选）<input type="file" id="act-file" multiple accept=".mp3,.wav,.flac,.ogg,.m4a,.aac"></label>
+    <div id="act-tracks"></div>
+    <div hidden id="act-research">
+     <label class="check"><input type="checkbox" id="act-personal">我仅将可选录音编码器用于个人非商业研究</label>
+     <p class="meta">录音请用 WAV、FLAC、MP3 或 OGG，单曲 1 至 600 秒。第一次使用需安装 <a href="https://huggingface.co/HoppouAI/ACE-Music-v1-Flash-Audio-Tokenizer" target="_blank" rel="noopener">社区编码组件</a>，见整合包使用说明。可单独选择下方 ACE 存档，无需下载。</p>
+    </div>
+    <details id="act-score-pairs"><summary>已有 ABC 训练对</summary>
+    <p class="meta">选择 JSON 数组，每首需含 caption、plan、abc，同曲不同版本请填写相同的 song。歌词字段为 lyrics。</p>
+    <input type="file" id="act-pairs" accept=".json"></details>
+   </div>
+   <div class="act-row"><b>本机 ACE 存档</b><button type="button" class="ghost compact" id="act-refresh">刷新列表</button></div>
+   <div id="act-sessions"></div>
+   <label>来源与训练授权<input id="act-rights" maxlength="1000" placeholder="填写素材来源及获准用途"></label>
+   <label class="check"><input id="act-consent" type="checkbox">我有权使用所选音乐、录音和歌词训练</label>
+  </div>
+  <div class="act-card">
+   <h3>训练设置</h3>
+   <div class="act-grid">
+    <label>步数<input id="act-steps" value="40" type="number" min="1" max="10000"></label>
+    <label>验证集占比<input id="act-fraction" value="0.25" type="number" min="0" max="0.5" step="any"></label>
+    <label>学习率<input id="act-lr" value="0.0003" type="number" min="0.0000001" max="0.01" step="any"></label>
+    <label>秩（Rank）<select id="act-rank"><option>8</option><option selected>16</option><option>32</option><option>64</option></select></label>
+    <label>末尾训练层数<select id="act-layers"><option>1</option><option>4</option><option>8</option></select></label>
+    <label>保存间隔（步，0 自动）<input id="act-save_every" type="number" value="0" min="0" max="10000"></label>
+    <label>早停等待次数（0 关闭）<input id="act-patience" type="number" value="0" min="0" max="10000"></label>
+    <label>早停最小改善量<input id="act-min_delta" type="number" value="0" min="0" max="100" step="any"></label>
+    <label>梯度累积<input id="act-accumulation" value="1" type="number" min="1" max="64"></label>
+    <label>随机种子<input id="act-seed" value="42" type="number" min="0" max="4294967295"></label>
+   </div>
+   <p class="meta">早停需要独立验证曲。每次保存都会生成可试听的权重，多层高秩会增加显存和磁盘开销。0 步表示未训练的基础模型在验证集上表现更好或持平。</p>
+   <label>训练与盲听设备<select id="act-device"><option value="cuda:0">NVIDIA GPU 0 · BF16</option><option value="cuda:1">NVIDIA GPU 1 · BF16</option><option value="cpu">CPU · 速度较慢</option></select></label>
+   <p class="meta">按歌曲分组，自动去重。只有一组时无法验证泛化。有验证集时保留验证损失最低的训练检查点。</p>
+   <button type="button" class="primary full" id="act-start">训练 ACE LoRA</button>
+  </div>
+ </div>
+ <div class="act-card">
+  <h3>试听与使用</h3>
+  <div class="act-grid act-wide">
+   <label>已训练的 LoRA<select id="act-adapter"></select></label>
+   <label>强度<input type="number" id="act-strength" min="0.01" max="2" step="any" value="1"></label>
+   <label>对比样本<select id="act-split"><option value="validation">验证集</option><option value="train">训练集</option></select></label>
+   <label>曲目序号<input id="act-index" type="number" value="1" min="1"></label>
+   <label>试听秒数（0 为整曲）<input id="act-length" type="number" min="0" max="600" value="0"></label>
+  </div>
+  <p class="meta" id="act-help"></p>
+  <div class="toolbar"><button id="act-compare" class="primary" type="button">生成 A / B 盲听</button>
+   <button id="act-use" class="ghost" type="button">用于歌曲创作</button>
+   <button id="act-merge" class="ghost" type="button">导出合并模型…</button></div>
+  <p class="meta">两版共用上方种子。先听参考，再选 A 或 B。旋律模型使用合成导听音色。声学模型对比使用相同的音乐序列与噪声。</p>
+ </div>
+ <p role="status" id="act-message"></p>
+ <div id="act-result" class="results" aria-live="polite"></div>
+</section>
       <section id="training-resource-card" class="training-resource"><div><span class="status-orb"></span><b>正在检查可选训练资源</b><p class="meta">第 4 版分词头、声学伴随模型和固定正则化数据，约 414 MB。</p></div><button id="install-training-resources" class="ghost hidden" type="button" disabled>安装训练资源</button></section>
       <div class="training-layout">
         <section class="training-main">
           <div class="training-stage" aria-label="新建训练流程"><span class="active">1 选择素材</span><span>2 锁定素材</span><span>3 准备数据</span><span>4 训练与保存</span><span>5 试听效果</span></div>
           <div class="result-card"><div class="canvas-head"><div><small>素材集</small><h3>为训练集和验证集选择不同歌曲</h3></div><div class="toolbar"><button id="training-add-songs" class="ghost compact" type="button"><i class="bi bi-plus-circle"></i> 添加歌曲</button><button id="training-select-all" class="ghost compact" type="button">选择全部</button></div></div><p id="training-assets-scope" class="meta">这里只显示当前项目中已加入且不少于 5 秒的完整歌曲或作品；同一首歌的衍生片段不会跨集合。YuE2 AR LoRA 适配歌曲风格，不复制歌手音色。</p><div id="training-assets" class="training-assets"></div><nav id="training-assets-pagination" class="asset-pagination hidden" aria-label="训练歌曲分页"><button id="training-assets-prev" class="ghost compact" type="button">上一页</button><span id="training-assets-page-status" class="meta">第 1 页</span><button id="training-assets-next" class="ghost compact" type="button">下一页</button></nav></div>
-          <div id="training-progress-card" class="result-card"><div class="canvas-head"><div><small>训练记录</small><h3 id="training-run-title">尚未创建训练</h3></div><span id="training-run-state" class="badge">待设置</span></div><div class="training-run-controls"><label>查看训练记录<select id="training-run-select"><option value="">尚无训练记录</option></select></label><label>试听检查点<select id="training-checkpoint-select" disabled><option value="">尚无检查点</option></select></label></div><div class="metric-row"><span><small>进度</small><b id="training-step">0 / 0 步</b></span><span><small>训练损失</small><b id="training-loss">—</b></span><span><small>验证损失</small><b id="training-val-loss">—</b></span></div><div class="progress-track"><span id="training-progress-bar"></span></div><canvas id="training-chart" width="760" height="150" aria-label="训练损失曲线"></canvas><p class="meta">曲线用于观察训练，最终以固定提示和种子的试听对比判断。</p><div class="toolbar"><button id="training-preview-checkpoint" class="ghost hidden" type="button">试听所选检查点</button><button id="training-pause" class="ghost hidden" type="button">安全暂停</button><button id="training-resume" class="primary hidden" type="button">继续训练</button></div></div>
+          <div id="training-progress-card" class="result-card"><div class="canvas-head"><div><small>训练记录</small><h3 id="training-run-title">尚未创建训练</h3></div><span id="training-run-state" class="badge">待设置</span></div><div class="training-run-controls"><label>查看训练记录<select id="training-run-select"><option value="">尚无训练记录</option></select></label><label>试听检查点<select id="training-checkpoint-select" disabled><option value="">尚无检查点</option></select></label></div><div class="metric-row"><span><small>进度</small><b id="training-step">0 / 0 步</b></span><span><small>训练损失</small><b id="training-loss">—</b></span><span><small>验证损失</small><b id="training-val-loss">—</b></span></div><div class="progress-track"><span id="training-progress-bar"></span></div><canvas id="training-chart" width="760" height="150" aria-label="训练损失曲线"></canvas><p class="meta">曲线用于观察训练，最终以固定提示和种子的试听对比判断。</p><div class="toolbar"><label>试听上限<select id="training-preview-duration" title="前奏较长时可延长试听，达到上限会截断"><option value="10">10 秒</option><option value="30">30 秒</option><option value="60" selected>60 秒</option><option value="90">90 秒</option></select></label><button id="training-preview-checkpoint" class="ghost hidden" type="button">试听所选检查点</button><button id="training-pause" class="ghost hidden" type="button">安全暂停</button><button id="training-resume" class="primary hidden" type="button">继续训练</button></div></div>
           <section id="training-model-library" class="result-card training-model-library"><div class="canvas-head"><div><small>模型管理</small><h3>训练完成的歌曲风格模型</h3></div><span id="training-model-count" class="badge">0 个</span></div><p class="meta">每页显示 3 个模型，可直接用于歌曲创作、下载备份或打开本地文件夹。</p><div id="training-model-manager" class="training-model-manager" aria-live="polite"></div><nav class="asset-pagination" aria-label="训练模型分页"><button id="training-model-prev" class="ghost compact" type="button">上一页</button><span id="training-model-page-status" class="meta">第 1 / 1 页</span><button id="training-model-next" class="ghost compact" type="button">下一页</button></nav></section>
           <div id="training-result" class="results" aria-live="polite"></div>
         </section>
-        <aside class="training-inspector"><h3>模型与使用</h3><form id="training-form" novalidate><p id="training-draft-warning" class="meta hidden" role="alert">本地存储空间不足或不可用。本页训练设置仅暂存于当前窗口，刷新前请备份。</p><label>训练名称<input name="title" value="我的歌曲风格" maxlength="160"></label><label>公共曲风<textarea name="style" rows="3" dir="ltr" placeholder="必填，例如：warm jazz, Rhodes piano, tight drums"></textarea></label><label>公共歌词（备用，可选）<textarea name="lyrics" rows="5" dir="ltr" placeholder="推荐在左侧为每首歌分别粘贴；这里只作为未单独填写歌曲的备用歌词"></textarea></label><label>训练方案<select id="training-preset"><option value="quick" selected>快速试训 · 200 步</option><option value="standard">标准 · 800 步</option><option value="quality">较长试训 · 1600 步</option><option value="custom">自定义</option></select></label><details><summary>高级训练参数</summary><label>LoRA 容量等级（rank）<select name="rank"><option selected>8</option><option>16</option><option>32</option><option>64</option></select></label><label>训练步数<input name="steps" required type="number" min="1" max="100000" value="200"></label><label>梯度累积<input name="gradient_accumulation" required type="number" min="1" max="32" value="1"></label><label>学习率<input name="learning_rate" required type="number" min="0.0000001" max="0.01" step="any" value="0.00015"></label></details><label>歌曲风格强度<input id="training-style-scale" type="range" min="0" max="2" step="0.05" value="1"><output id="training-style-scale-value">1.00</output></label><label class="check rights-check"><input name="rights_confirmed" type="checkbox">我确认有权使用所选音乐进行模型训练</label><p class="meta">每首含人声歌曲应选择对应歌词；纯器乐必须逐首标记。配套第 4 版声学模型会自动关联；步数更多不代表效果一定更好，请以验证集和固定试听为准。</p><p id="training-form-status" class="training-form-status meta" role="status">填写公共曲风、逐首歌词并划分训练集与验证集后，再创建快照。</p><button id="create-training-run" class="primary full" type="submit">创建快照并预处理</button><button id="start-training" class="primary full" type="button" disabled>开始训练</button></form></aside>
+        <aside class="training-inspector"><h3>模型与使用</h3><form id="training-form" novalidate><p id="training-draft-warning" class="meta hidden" role="alert">本地存储空间不足或不可用。本页训练设置仅暂存于当前窗口，刷新前请备份。</p><label>YuE2 底模<select name="yue2_model"><option value="YuE2-3B">3B · 原版</option><option value="YuE2-RS-FTW-4.6B_v2">4.6B v2 · RS-FTW</option></select></label><label>训练名称<input name="title" value="我的歌曲风格" maxlength="160"></label><label>公共曲风<textarea name="style" rows="3" dir="ltr" placeholder="必填，例如：warm jazz, Rhodes piano, tight drums"></textarea></label><label>公共歌词（备用，可选）<textarea name="lyrics" rows="5" dir="ltr" placeholder="推荐在左侧为每首歌分别粘贴；这里只作为未单独填写歌曲的备用歌词"></textarea></label><label>训练方案<select id="training-preset"><option value="quick" selected>快速试训 · 200 步</option><option value="standard">标准 · 800 步</option><option value="quality">较长试训 · 1600 步</option><option value="custom">自定义</option></select></label><details><summary>高级训练参数</summary><label>LoRA 容量等级（rank）<select name="rank"><option selected>8</option><option>16</option><option>32</option><option>64</option></select></label><label>训练步数<input name="steps" required type="number" min="1" max="100000" value="200"></label><label>梯度累积<input name="gradient_accumulation" required type="number" min="1" max="32" value="1"></label><label>学习率<input name="learning_rate" required type="number" min="0.0000001" max="0.01" step="any" value="0.00015"></label></details><label>歌曲风格强度<input id="training-style-scale" type="range" min="0" max="2" step="0.05" value="1"><output id="training-style-scale-value">1.00</output></label><label class="check rights-check"><input name="rights_confirmed" type="checkbox">我确认有权使用所选音乐进行模型训练</label><p class="meta">每首含人声歌曲应选择对应歌词；纯器乐必须逐首标记。3B 自动关联第 4 版声学模型，4.6B v2 使用自带声学层。LoRA 仅限同底模直接生成；步数更多不代表效果一定更好，请以验证集和固定试听为准。</p><p id="training-form-status" class="training-form-status meta" role="status">填写公共曲风、逐首歌词并划分训练集与验证集后，再创建快照。</p><button id="create-training-run" class="primary full" type="submit">创建快照并预处理</button><button id="start-training" class="primary full" type="button" disabled>开始训练</button></form></aside>
       </div>
     </section>
 
@@ -219,13 +285,14 @@
         <label>随机种子<input name="seed" type="number" min="0" max="9007199254740991" step="1" value="831001"></label>
         <label>文本引导 CFG<input name="cfg_scale" type="number" min="0" max="20" step="0.01" value="1.0"></label>
         <label>候选数量<select name="candidates"><option>1</option><option>2</option><option>3</option><option>4</option></select></label>
-        <label>歌曲风格模型（可选）<select name="style_model_asset_id" data-style-model><option value="">使用原版 YuE2</option></select></label>
+        <label>歌曲风格模型（可选）<select name="style_model_asset_id" data-style-model><option value="">不加载风格 LoRA</option></select></label>
         <label>歌曲风格强度<input name="style_model_scale" type="number" min="0" max="2" step="0.05" value="1"><small class="meta">0 为关闭，1 为训练原强度；建议先用 0.4–0.9 试听，过强时调低。</small></label>
         <details class="wide advanced"><summary>高级设置</summary><div class="advanced-grid">
+          <label>歌曲时长上限（秒）<input name="yue2_max_seconds" type="number" min="0" max="360" step="1" value="0"><small class="meta">0 沿用模型默认值。短歌可减少缓存占用，到达上限会截断。</small></label>
           <label>运行后端<select name="backend"><option value="torch-eager">兼容模式</option><option value="torch">GPU Graph 加速（实验）</option></select></label>
           <label>YuE2 显存预算 GiB<input name="memory_budget_gib" data-generation-memory type="number" step="any" min="2" required value="23.5"></label>
         <label>模型加载方式<select name="model_loading" data-generation-loading><option value="auto">自动选择（小显存分批加载）</option><option value="cpu-offload">低显存 · CPU 分批加载</option><option value="gpu">全部载入显卡</option></select></label>
-        <p class="meta wide">三个创作页面同步并在当前浏览器记住。预算包含 2 GiB 预留，例如填 8 时进程最多分配约 6 GiB。自动选择在显卡或预算不超过 12 GiB 时使用 CPU 分批加载，速度较慢、占用内存更多；建议至少 32 GB 内存。此设置用于 YuE2 生成，不控制 RVC 训练或直接换声。</p>
+        <p class="meta wide">显存预算和加载方式在三个创作页面同步，并在当前浏览器记住。预算包含 2 GiB 预留，例如填 8 时进程最多分配约 6 GiB。自动模式根据底模、可用显存和预计缓存选择加载方式。CPU 分批加载较慢，建议至少 32 GB 内存。此设置用于 YuE2 生成，不控制 RVC 训练或直接换声。</p>
 
           <label class="check"><input name="offload_ar" type="checkbox" checked>声学合成时释放闲置模型显存</label>
           <label>声学计算块<input name="nar_query_chunk_size" type="number" min="1" max="1024" step="1" value="256"></label>
@@ -253,7 +320,7 @@ This melody still waits for you</textarea></label>
         <label>随机种子<input name="seed" type="number" min="0" max="9007199254740991" step="1" value="831001"></label>
         <label>YuE2 显存预算 GiB<input name="memory_budget_gib" data-generation-memory type="number" step="any" min="2" required value="23.5"></label>
         <label>模型加载方式<select name="model_loading" data-generation-loading><option value="auto">自动选择（小显存分批加载）</option><option value="cpu-offload">低显存 · CPU 分批加载</option><option value="gpu">全部载入显卡</option></select></label>
-        <p class="meta wide">三个创作页面同步并在当前浏览器记住。预算包含 2 GiB 预留，例如填 8 时进程最多分配约 6 GiB。自动选择在显卡或预算不超过 12 GiB 时使用 CPU 分批加载，速度较慢、占用内存更多；建议至少 32 GB 内存。此设置用于 YuE2 生成，不控制 RVC 训练或直接换声。</p>
+        <p class="meta wide">显存预算和加载方式在三个创作页面同步，并在当前浏览器记住。预算包含 2 GiB 预留，例如填 8 时进程最多分配约 6 GiB。自动模式根据底模、可用显存和预计缓存选择加载方式。CPU 分批加载较慢，建议至少 32 GB 内存。此设置用于 YuE2 生成，不控制 RVC 训练或直接换声。</p>
 
         <button id="plan-button" class="primary wide" type="submit" data-idle-label="生成 ABC 计划">生成 ABC 计划</button>
       </form>
@@ -340,7 +407,7 @@ This melody still waits for you</textarea></label>
         <label>歌词<textarea id="cover-lyrics" rows="10" placeholder="粘贴并按 [Verse] / [Chorus] 整理歌词"></textarea></label>
         <label>YuE2 显存预算 GiB<input name="memory_budget_gib" data-generation-memory type="number" step="any" min="2" required value="23.5"></label>
         <label>模型加载方式<select name="model_loading" data-generation-loading><option value="auto">自动选择（小显存分批加载）</option><option value="cpu-offload">低显存 · CPU 分批加载</option><option value="gpu">全部载入显卡</option></select></label>
-        <p class="meta wide">三个创作页面同步并在当前浏览器记住。预算包含 2 GiB 预留，例如填 8 时进程最多分配约 6 GiB。自动选择在显卡或预算不超过 12 GiB 时使用 CPU 分批加载，速度较慢、占用内存更多；建议至少 32 GB 内存。此设置用于 YuE2 生成，不控制 RVC 训练或直接换声。</p>
+        <p class="meta wide">显存预算和加载方式在三个创作页面同步，并在当前浏览器记住。预算包含 2 GiB 预留，例如填 8 时进程最多分配约 6 GiB。自动模式根据底模、可用显存和预计缓存选择加载方式。CPU 分批加载较慢，建议至少 32 GB 内存。此设置用于 YuE2 生成，不控制 RVC 训练或直接换声。</p>
 
         <div class="cover-seed-settings">
           <label>YuE2 随机种子<input id="cover-seed" type="number" min="0" max="9007199254740991" step="1" value="831001" aria-describedby="cover-seed-hint"></label>
@@ -418,7 +485,7 @@ This melody still waits for you</textarea></label>
       </details>
       <div class="result-card">
         <div class="grid two"><label>训练项目<select id="rvc-project"></select></label><label>新项目名称<input id="rvc-new-name" placeholder="例如：我的流行演唱音色"></label></div>
-        <div class="toolbar"><button id="rvc-create" class="ghost">新建训练项目</button><button id="rvc-refresh" class="ghost">刷新</button><button id="rvc-open" class="ghost">打开训练目录</button></div>
+        <div class="toolbar"><button id="rvc-create" class="ghost">新建训练项目</button><button id="rvc-refresh" class="ghost">刷新</button><button id="rvc-open" class="ghost">打开训练目录</button><button type="button" class="ghost compact" data-training-guide="rvc" aria-haspopup="dialog" aria-controls="training-guide"><i class="bi bi-book" aria-hidden="true"></i> 训练指南</button></div>
       </div>
       <div id="rvc-workbench" class="hidden">
         <div class="result-card">
@@ -552,6 +619,85 @@ This melody still waits for you</textarea></label>
       <nav class="asset-pagination" aria-label="历史任务分页"><button id="history-prev" class="ghost compact" type="button">上一页</button><span id="history-page-status" class="meta">第 1 页</span><button id="history-next" class="ghost compact" type="button">下一页</button></nav>
     </section>
   </main>
+  <dialog id="training-guide" aria-labelledby="tg-title">
+    <div class="tg-header">
+      <div><div class="eyebrow" id="tg-engine"></div><h2 id="tg-title">训练指南</h2></div>
+      <button type="button" class="ghost compact" id="tg-close" autofocus>关闭</button>
+    </div>
+    <div class="tg-body" tabindex="0" role="region" aria-label="训练指南正文">
+      <div data-guide-page="ace" hidden>
+        <p class="tg-intro" data-guide-task="abc"><strong>ABC · 旋律与记谱</strong>学习怎样按曲风和歌词写谱。试听时听音符和节奏，演唱音色请到 RVC 训练。</p>
+        <p class="tg-intro" data-guide-task="music"><strong>Music · 演唱与编曲</strong>想让新歌词唱出相似的断句、律动和配器，先试 Music。它学习音乐序列，无法保证复刻某个声音。</p>
+        <p class="tg-intro" data-guide-task="dit"><strong>DiT · 声学质感</strong>在相同音乐序列下改善人声质感、乐器音色和空间感。想改变说唱节奏或编曲，可先训练 Music。</p>
+        <details>
+          <summary>第一次怎么练？</summary>
+          <ol>
+            <li>准备完整 ACE BF16 权重。先用一首有授权的短样本试跑，确认显存和素材可用。</li>
+            <li data-guide-task="abc">选录音自动转谱、可用的 ACE 存档或已有 ABC 训练对。录音先到「重新编曲」核对旋律，错音多就换素材。</li>
+            <li data-guide-task="music dit">勾选本机完整 ACE 存档，或单独导入录音。两种来源分批训练。首次用录音，须先在整合包根目录运行 <code>安装整曲录音研究组件.bat</code>，仅供个人非商业研究。</li>
+            <li>逐首检查标注，填来源和获准用途，确认授权。步数填 5，秩选 8，末尾 1 层，验证集占比与早停等待都填 0。点击「训练 ACE LoRA」。</li>
+            <li>在「已训练的 LoRA」中选结果，点「生成 A / B 盲听」。这次只检查能否跑通，正式比较请留出验证歌曲。</li>
+          </ol>
+        </details>
+        <details>
+          <summary>训练集怎样选？每首填什么？</summary>
+          <p>以 5 首获准训练的歌曲为例，挑 4 首风格接近、旋律不同的歌导入，验证集占比填 0.25。另留第 5 首做最终试听参考。避免重复上传同一首歌凑数量。</p>
+          <p data-guide-task="abc">建议选主旋律清楚、少重叠人声的录音。导入 JSON 时用数组，每首填 <code>caption</code>、<code>plan</code>、<code>abc</code>，可加 <code>lyrics</code>。同曲版本填相同的 <code>song</code>。</p>
+          <p data-guide-task="music dit">优先用干净的 WAV、FLAC，也支持 MP3、OGG。单首 1–600 秒、至多 300 MB。保留自然段落，同一首歌的不同片段填同一曲名。使用存档时选相同循环深度。</p>
+          <p class="tg-example"><b>一首歌的标注示例</b>普通话男声说唱，主歌短句切分，副歌连唱，钢琴和干鼓，88 BPM。</p>
+          <p>按实际演唱顺序写歌词，重复的副歌也写全。片段只填对应的词，纯器乐留空。曲风描述要写出每首的差别。</p>
+          <p data-guide-task="music dit">有准确乐谱再展开「录音对应的 ABC 乐谱与节拍」。起点、段落和录音对齐，速度和拍号填 0、调性留空可读谱头。没有可靠乐谱可留空。</p>
+        </details>
+        <details>
+          <summary>步数、学习率和早停怎么设？</summary>
+          <p><b>小样本试验</b>　有独立验证曲时，可试 96 步、秩 32、末尾 4 层、学习率 0.00004、每 24 步保存、早停等待 2 次。先固定种子 42，梯度累积 1。这里只给起点，参数不会自动改写。</p>
+          <p>早停按验证次数计算。连续两次没有达到设定的改善幅度就停止。只有一组歌时，验证集占比和早停都设为 0。保存间隔 0 表示自动。</p>
+          <p>显存不足先缩短素材，再试末尾 1 层、秩 8。训练损失下降但验证变差时，先试听较早的检查点，检查重复素材与错词。推荐第 0 步表示原模型的验证表现更好或持平。</p>
+        </details>
+        <details>
+          <summary>怎样盲听并用到新歌？</summary>
+          <p>选择验证集，固定曲目、种子和试听长度。先听 20 秒，满意再填 0 听整曲。先投票再看答案，换两首歌复核。只有训练集时，只能检查对旧素材的拟合。</p>
+          <p data-guide-task="abc">对照目标旋律听合成导听，检查漏拍、重复与结束位置。点「用于歌曲创作」，用自动写谱和一段新歌词试听。</p>
+          <p data-guide-task="music">听断句、重音和副歌是否完整。点「用于歌曲创作」，换未训练的新词，保持乐谱、提示和种子相同，比较关闭 LoRA 与强度 0.1–0.3 的版本。</p>
+          <p data-guide-task="dit">听齿音、破音和伴奏清晰度。点「用于歌曲创作」，先单独试 DiT，强度可从 0.5 开始，再与关闭时比较。</p>
+          <p data-guide-task="music dit">叠加时先选 Music，再在「叠加声学 LoRA」选同循环深度的 DiT。一次只调一个强度。试听时关闭音色转换，发现吞字或噪声先降低强度。</p>
+        </details>
+      </div>
+      <div data-guide-page="yue" hidden>
+        <p class="tg-intro"><strong>YuE2 · 歌曲风格</strong>用 AR LoRA 学习一组歌曲的风格。需要训练演唱者的音色时，选择「RVC 演唱音色」。</p>
+        <details>
+          <summary>第一次怎么练？</summary>
+          <ol><li>选中歌曲项目，按提示安装训练资源。点击「添加歌曲」，将不同作品分到训练集和验证集。</li>
+          <li>填写训练名称、公共曲风和每首歌词，纯器乐逐首标记。确认素材授权后，点击「创建快照并预处理」。</li>
+          <li>预处理完成后点「开始训练」。在训练记录中选择检查点试听，满意后从模型管理送到歌曲创作。</li></ol>
+        </details>
+        <details><summary>怎样准备两组歌曲？</summary>
+          <p>选择当前项目中至少 5 秒、有训练授权的完整歌曲。可先用 3 首训练、1 首验证。同一首歌的剪辑版或重混版放在同一组，另留一份新歌词测试。</p>
+          <p>公共曲风只写共同特点，如「温暖爵士，电钢琴，紧凑鼓点」。逐首核对分段和重复歌词，公共歌词仅作备用。</p>
+        </details>
+        <details><summary>选哪种方案？怎样比较？</summary>
+          <p>先选「快速试训」200 步。用相同歌词、曲风和种子比较原版与不同检查点。若验证和听感仍在改善，再试标准 800 步或较长试训 1600 步。</p>
+          <p>若歌词变糊、段落重复，回听较早的检查点或降低歌曲风格强度。更新素材后重新创建快照。</p>
+        </details>
+      </div>
+      <div data-guide-page="rvc" hidden>
+        <p class="tg-intro"><strong>RVC · 演唱音色</strong>用已获授权的干声训练音色，再给现有演唱换声。旋律和断句主要跟随待转换的人声。</p>
+        <details><summary>从录音到第一版音色</summary>
+          <ol><li>新建训练项目，选择音频或文件夹，核对说话人和素材类型，点击「导入素材」。</li>
+          <li>带伴奏的歌先分离人声。逐段试听，剔除串音、合唱和破音，确认可用素材。</li>
+          <li>点击「检查训练条件」，按提示处理缺少的资源。点击「开始 / 继续训练」。完成后在「我的音色」中选择模型，发送到翻唱区试听。</li></ol>
+        </details>
+        <details><summary>需要多少干声？</summary>
+          <p>建议先准备同一位授权演唱者的 10–50 分钟干声。挑音量平稳、少混响的片段，覆盖轻唱、强音、高低音与咬字，留出一段未训练的人声做对照。不同演唱者分别标记。</p>
+        </details>
+        <details><summary>从哪些设置开始？</summary>
+          <p>可先试 100 轮、批次大小 0（自动）、每 5 轮保存。显存不足可试批次 1。更换素材或模型结构时新建训练项目。</p>
+          <p>用同一段人声、相同音高设置对比，听齿音、尾音与高音。若带有伴奏残影，先检查分离后的干声质量。</p>
+        </details>
+      </div>
+    </div>
+  </dialog>
+
 
   <div id="global-player" class="global-player hidden"><div><small id="global-player-kind">正在试听</small><b id="global-player-title">未选择音频</b></div><audio id="global-audio" controls preload="metadata" aria-labelledby="global-player-title"></audio><button id="global-player-close" class="ghost compact" type="button" aria-label="关闭播放器"><i class="bi bi-x-lg"></i></button></div>
 
@@ -565,6 +711,8 @@ This melody still waits for you</textarea></label>
   <script src="/static/midi_editor.js"></script>
   <script src="/static/training_cleanup.js"></script>
   <script src="/static/ace.js"></script>
+  <script src="/static/ace_training.js"></script>
+  <script src="/static/yue2_models.js"></script>
   <script src="/static/assistant.js"></script>
 </body>
 </html>

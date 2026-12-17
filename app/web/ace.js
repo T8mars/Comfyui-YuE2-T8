@@ -1,6 +1,6 @@
 (() => {
   'use strict';
-  const kinds = {ace_generate:'ACE · 歌曲创作',ace_plan:'ACE · 编曲计划',ace_score:'ACE · 自动写谱',
+  const kinds = {ace_train:'ACE · 训练 LoRA',ace_compare:'ACE · 盲听对照',ace_merge:'ACE · 导出合并模型',ace_generate:'ACE · 歌曲创作',ace_plan:'ACE · 编曲计划',ace_score:'ACE · 自动写谱',
     ace_cover:'ACE · 按谱改编',ace_retake:'ACE · 后段重做',ace_resume:'ACE · 续作',
     ace_preview:'ACE · 乐谱导听',ace_transcribe:'ACE · 参考音频转谱'};
   const esc=escapeHtml;
@@ -88,6 +88,10 @@
         ${p==='create'?'<label class="hidden ace-input-score">外部 ABC<textarea rows="6" data-ace="score" spellcheck="false"></textarea></label>':''}
         <details class="ace-more"><summary>ACE 参数与显存设置</summary>
           <div class="ace-grid">
+            ${select('adapter','ACE LoRA',{'':'不使用'})}
+            ${number('strength','LoRA 强度',0,2,1,'any')}
+            ${select('adapter_aux','叠加声学 LoRA',{'':'不使用'})}
+            ${number('strength_aux','叠加声学强度',0,2,1,'any')}
             ${select('runtime','推理后端',{vllm:'vLLM',transformers:'Transformers'})}
             ${select('precision','模型精度',{auto:'自动选择',int8:'INT8',int4:'INT4',bf16:'BF16'})}
             ${select('sampler','采样器',{ab3:'AB3',euler:'Euler',euler16:'Euler 16',euler50:'Euler 50'})}
@@ -102,7 +106,8 @@
             ${number('loop_depth','模型循环深度',1,3,2)}
             ${toggle('staged','强制分阶段加载') }${toggle('low_vram','加强低显存保护') }${toggle('drafter','草稿加速')}
           </div>
-          <p class="meta">默认按设备选择显存方案。显存紧张时可先用单首、单并发并启用分阶段加载。Transformers 使用 BF16。vLLM 首次编译可能需要几分钟，请预留显存并关闭闲置的 GPU 应用。</p>
+          <p class="meta ace-lora-selection" aria-live="polite" hidden></p>
+          <p class="meta">启用 LoRA 会按训练深度自动使用 Transformers BF16 分阶段加载。默认按设备选择显存方案。显存紧张时可先用单首、单并发并启用分阶段加载。Transformers 使用 BF16。vLLM 首次编译可能需要几分钟，请预留显存并关闭闲置的 GPU 应用。</p>
         </details>
         <p class="meta">曲风和歌词合计最多 4096 个字符。${p==='cover'?'下方 ACE 按谱改编会重新演唱，直接换声可保留伴奏。':'生成使用当前项目中的曲风与歌词。'}</p>
       </div><p class="ace-issue" role="alert"></p></div>`;
@@ -140,6 +145,32 @@
         if(!yue.dataset.jobId&&!yue.dataset.submitting)yue.textContent=yue.dataset.idleLabel;
       }
     }
+    const selected=field(p,'adapter').selectedOptions[0];
+    const active=!!selected?.value;
+    for (const k of ['runtime','loop_depth','staged','low_vram']) {
+      const input=field(p,k);
+      if(active) {
+        if(!('savedBase' in input.dataset))input.dataset.savedBase=input.type==='checkbox'?String(input.checked):input.value;
+        if(input.type==='checkbox')input.checked=true;
+        else input.value=k==='runtime'?'transformers':selected.dataset.depth||input.value;
+      } else if('savedBase' in input.dataset) {
+        if(input.type==='checkbox')input.checked=input.dataset.savedBase==='true';else input.value=input.dataset.savedBase;
+        delete input.dataset.savedBase;
+      }
+      input.disabled=active;
+    }
+    field(p,'strength').disabled=!active;
+    const aux=field(p,'adapter_aux');
+    aux.disabled=!active||selected.dataset.task==='dit';
+    if(aux.disabled)aux.value='';
+    field(p,'strength_aux').disabled=aux.disabled||!aux.value;
+    const summary=controls(p).querySelector('.ace-lora-selection');
+    summary.hidden=!active;
+    summary.textContent=[field(p,'adapter'),aux].map(list=>{
+      const option=list.selectedOptions[0];
+      list.title=option?.value ? option.text+' · '+option.value : '';
+      return option?.value ? option.text : '';
+    }).filter(Boolean).join('  +  ');
     const tf=value(p,'runtime')==='transformers';
     for(const key of ['precision','kv_mib','gpu_share','drafter'])field(p,key).disabled=tf;
     const precision=field(p,'precision');
@@ -210,6 +241,8 @@
     for(const k of ['staged','low_vram'])if(opts[k])runtime[k]=true;
     const raw={style,lyrics:instrumental?'':lyrics,instrumental,runtime,seed:+opts.seed,batch:+opts.batch,streaming:true,
       duration:+opts.duration,concurrency:+opts.concurrency,sampler:opts.sampler};
+    if(opts.adapter&&opts.adapter_aux)Object.assign(raw,{adapter_aux:opts.adapter_aux,strength_aux:+opts.strength_aux});
+    if(opts.adapter)Object.assign(raw,{adapter:opts.adapter,strength:+opts.strength});
     for(const k of ['bpm','steps'])if(+opts[k])raw[k]=+opts[k];
     for(const k of ['keyscale','timesignature'])if(opts[k]?.trim())raw[k]=opts[k].trim();
     if(p==='cover') raw.score=$('#cover-abc').value;
@@ -273,6 +306,7 @@
   }
 
   function cards(job,history=false){
+    if(window.aceTraining?.kinds.includes(job.kind))return window.aceTraining.cards(job);
     const result=job.result||{}, id=job.id;
     const candidates=Array.isArray(result.candidates)?result.candidates:[];
     const warningText=value=>Array.isArray(value)?value.join(' · '):String(value||'');
@@ -546,7 +580,7 @@
           const cfg=x.config||{};
           // A single replay must not inherit a previous batch, drafter, or sampler.
           restore('create',{engine:'ace',seed:x.seed,batch:1,concurrency:1,
-            duration:Object.hasOwn(options,'duration')?options.duration??0:x.audio_seconds||0,mode:x.score?'input':'direct',score:x.score||'',
+            duration:Object.hasOwn(options,'duration')?options.duration??0:x.audio_seconds||0,mode:cfg.lora?.task==='abc'?'score':x.score?'input':'direct',score:x.score||'',adapter:cfg.lora?.id||'',strength:cfg.lora?.strength??1,adapter_aux:cfg.lora_aux?.id||'',strength_aux:cfg.lora_aux?.strength??1,
             runtime:cfg.runtime||'vllm',precision:cfg.precision||'auto',loop_depth:cfg.loop_depth||2,
             drafter:!!cfg.drafter,staged:!!cfg.staged,low_vram:!!cfg.low_vram,
             kv_mib:cfg.kv_mib||0,gpu_share:cfg.gpu_share||0,audio_gib:cfg.audio_gib||0,

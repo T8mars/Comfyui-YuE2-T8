@@ -7,6 +7,7 @@ import os
 from pathlib import Path
 
 from .asset_library import AssetLibrary
+from . import yue2_models
 from .io import within
 from .worker_common import JobContext, configure_environment
 
@@ -73,6 +74,7 @@ def preview(root: Path, ctx: JobContext, request: dict) -> dict:
     from .core_worker import add_upstream, run_generate
     library = AssetLibrary(root)
     run = library.get_training_run(str(request.get("run_id", "")))
+    name = yue2_models.selected(run["config"])
     selected_step = int(request.get("checkpoint_step") or 0)
     model_asset_id = "" if selected_step else str(request.get("model_asset_id") or run.get("model_asset_id") or "")
     if not model_asset_id:
@@ -90,6 +92,7 @@ def preview(root: Path, ctx: JobContext, request: dict) -> dict:
             checkpoint, identity=str(run.get("config", {}).get("training_identity") or ""),
             step=int(checkpoint.name.removeprefix("step-") or 0))
         inspected = inspected_checkpoint["adapter"]
+        yue2_models.check_adapter(name, inspected["metadata"])
         resources = resource_manifest()
         step = int(checkpoint.name.removeprefix("step-") or 0)
         existing = _existing_checkpoint_asset(library, run["id"], step)
@@ -103,7 +106,9 @@ def preview(root: Path, ctx: JobContext, request: dict) -> dict:
                             "checkpoint": checkpoint.name},
                 metadata={"model_type": "yue2_ar_lora", "rank": inspected["rank"],
                           "adapter_content_sha256": inspected["content_sha256"], "supported_cot": ["off"],
-                          "nar_companion_sha256": resources["files"]["nar_lora_joint_v4.pt"]["sha256"],
+                          "yue2_model": name, "base": inspected["metadata"].get("base"),
+                          "nar_companion_sha256": (resources["files"]["nar_lora_joint_v4.pt"]["sha256"]
+                                                   if name == yue2_models.DEFAULT else None),
                           "checkpoint_step": step, "training_run_id": run["id"],
                           "training_incomplete": True},
             )
@@ -112,11 +117,17 @@ def preview(root: Path, ctx: JobContext, request: dict) -> dict:
         if not run.get("model_asset_id") or checkpoint.name == current_checkpoint:
             run = library.update_training_run(run["id"], model_asset_id=model_asset_id)
     generated = dict(request.get("generate") or {})
+    generated.setdefault("yue2_model", name)
+    if yue2_models.selected(generated) != name:
+        raise ValueError("试听底模与训练记录不匹配")
     generated.update(style_model_asset_id=model_asset_id,
                      style_model_scale=float(request.get("style_model_scale", 1.0)), candidates=1)
     add_upstream(root)
     result = run_generate(root, ctx, generated)
-    return {**result, "run_id": run["id"], "model_asset_id": model_asset_id}
+    return {**result, "run_id": run["id"], "model_asset_id": model_asset_id,
+            "style_model_scale": generated["style_model_scale"],
+            "preview_step": selected_step or (
+                run["config"].get("selected_step") if model_asset_id == run.get("model_asset_id") else None)}
 
 
 def migrate_existing(root: Path, ctx: JobContext, _request: dict) -> dict:

@@ -11,6 +11,7 @@ import uuid
 from pathlib import Path
 
 from .io import atomic_json, sha256, within
+from . import yue2_models
 from .yue2_adapter import attach_ar_lora, inspect_adapter, load_adapter_into_wrappers, save_adapter
 
 MAX_SEQUENCE = 12288
@@ -58,6 +59,10 @@ def training_config(value: dict | None) -> dict:
         "loss_block": LOSS_BLOCK,
         "mode": "cot_off_ar_lora",
     }
+    name = yue2_models.selected(value)
+    if name != yue2_models.DEFAULT:
+        # Preserve hashes of pre-selection 3B training runs.
+        result["yue2_model"] = name
     if result["rank"] not in {4, 8, 16, 32, 64}:
         raise ValueError("LoRA rank 只能是 4、8、16、32 或 64")
     if not 1 <= result["steps"] <= 100000:
@@ -239,6 +244,20 @@ def _best_validation_step(history: list[dict], fallback: int) -> tuple[int, floa
     return int(selected["step"]), float(selected["validation_loss"])
 
 
+def _trim_history(history: list[dict], limit: int = 2000) -> None:
+    """Keep the winning validation point even after it leaves the chart window."""
+    if len(history) <= limit:
+        return
+    overflow = len(history) - limit
+    if any(row.get("validation_loss") is not None for row in history[:overflow]):
+        best_step, score = _best_validation_step(history, 0)
+        if score is not None and best_step <= history[overflow - 1]["step"]:
+            winner = next(row for row in history if row["step"] == best_step)
+            history[:] = [winner] + history[overflow + 1:]
+            return
+    del history[:overflow]
+
+
 def _loss(model, ids, prefix_length: int, *, gradient: bool):
     import torch
     import torch.nn.functional as F
@@ -296,7 +315,6 @@ def train(root: Path, run: dict, prepared: Path, ctx) -> dict:
     import numpy as np
     import torch
     from .asset_library import AssetLibrary
-    from .artifacts import declared_model_provenance
     from .config import model_paths, upstream_path
     from .training_resources import manifest as resource_manifest, resource_directory
     from .yue2_training_data import load_regularizer
@@ -308,11 +326,18 @@ def train(root: Path, run: dict, prepared: Path, ctx) -> dict:
                        for key in ("default_style", "default_lyrics")}
     dataset, user_train, validation = _load_dataset(prepared)
     resources = resource_manifest()
-    provenance = declared_model_provenance(root, ("YuE2-3B",))
+    name = yue2_models.selected(config)
+    if dataset["snapshot_id"] != run["snapshot_id"] or yue2_models.selected(dataset) != name:
+        raise ValueError("预处理数据与当前训练的快照或底模不一致，请重新预处理")
+    provenance = yue2_models.provenance(root, name, vae=False)
+    yue2_models.inspect_files(yue2_models.model_directory(root, strict=True), name, full=True)
+    companion = resources["files"]["nar_lora_joint_v4.pt"]["sha256"] if name == yue2_models.DEFAULT else None
     identity_data = {"dataset": dataset["identity"], "config": config, "base": provenance,
                      "head": resources["files"]["tokenizer_head_joint_v4.pt"]["sha256"],
-                     "nar": resources["files"]["nar_lora_joint_v4.pt"]["sha256"],
+                     "nar": companion,
                      "source_revision": resources["revision"]}
+    if name != yue2_models.DEFAULT:
+        identity_data["yue2_model"] = name
     training_identity = _identity(identity_data)
     import sys
     vendor = str(upstream_path(root))
@@ -321,13 +346,16 @@ def train(root: Path, run: dict, prepared: Path, ctx) -> dict:
     from yue2.modeling_yue2 import YuE2ForCausalLM
     from yue2.protocol import SongRequest, token_prefixes
     from yue2.tokenization_yue2 import YuE2TextTokenizer
-    paths = model_paths(root, strict=True)
+    paths = model_paths(root, strict=True, yue2_model=name)
     ctx.update("yue2_loading", message="正在加载 YuE2 基模", resumable=True)
     torch.manual_seed(config["seed"])
     torch.cuda.manual_seed_all(config["seed"])
     model = YuE2ForCausalLM.from_pretrained(
         paths["model"], local_files_only=True, torch_dtype=torch.bfloat16,
-        low_cpu_mem_usage=True).to("cuda").eval()
+        low_cpu_mem_usage=True).eval()
+    # The AR loss does not use the acoustic tower. Keep it off the GPU.
+    from yue2.offloading import move_tower
+    move_tower(model, "cuda")
     model.requires_grad_(False)
     attached = attach_ar_lora(model, config["rank"])
     trainable = [parameter for module in attached.values() for parameter in (module.A, module.B)]
@@ -375,7 +403,7 @@ def train(root: Path, run: dict, prepared: Path, ctx) -> dict:
                 losses.append(float(_loss(model, ids, prefix_length, gradient=False)))
         return sum(losses) / len(losses)
 
-    def checkpoint(step: int, validation_loss: float | None):
+    def checkpoint(step: int, validation_loss: float | None, pausing: bool):
         nonlocal best
         if validation_loss is not None and (best is None or validation_loss < best):
             best = validation_loss
@@ -385,13 +413,13 @@ def train(root: Path, run: dict, prepared: Path, ctx) -> dict:
             rank=config["rank"], identity=training_identity, sampler=sampler,
             numpy_generator=numpy_generator, history=history, best_validation=best,
             metadata={**identity_data, "training_identity": training_identity, "step": step,
-                      "nar_companion_sha256": resources["files"]["nar_lora_joint_v4.pt"]["sha256"]},
+                      "nar_companion_sha256": companion},
         )
         atomic_json(last_pointer, {"directory": destination.name, "step": step,
                                    "manifest_sha256": sha256(destination / "manifest.json")})
         run_config = {**config, **prompt_defaults, "prepared": str(prepared), "last_checkpoint": str(destination),
                       "training_identity": training_identity, "history": history, "best_validation": best}
-        AssetLibrary(root).update_training_run(run["id"], state="paused" if ctx.pause_requested() else "running",
+        AssetLibrary(root).update_training_run(run["id"], state="paused" if pausing else "running",
                                                config=run_config)
         return manifest
 
@@ -420,14 +448,17 @@ def train(root: Path, run: dict, prepared: Path, ctx) -> dict:
             validation_loss = evaluate()
         history.append({"step": step, "train_loss": step_loss, "validation_loss": validation_loss,
                         "learning_rate": rate, "seconds": time.perf_counter() - started})
-        history[:] = history[-2000:]
-        ctx.update("yue2_training", completed=step, total=config["steps"],
+        _trim_history(history)
+        ctx.update("yue2_training", completed=step, total=config["steps"], message=f"正在训练 · 第 {step} 步",
                    progress=step / config["steps"], train_loss=step_loss,
                    validation_loss=validation_loss, history=history[-200:], resumable=True)
+        # A pause arriving after this decision belongs to the next step.
+        # Otherwise it could report a directory that was never written.
+        pausing = ctx.pause_requested()
         should_save = (step % config["save_every"] == 0 or step == config["steps"]
-                       or validation_loss is not None or ctx.pause_requested())
-        manifest = checkpoint(step, validation_loss) if should_save else None
-        if ctx.pause_requested():
+                       or validation_loss is not None or pausing)
+        manifest = checkpoint(step, validation_loss, pausing) if should_save else None
+        if pausing:
             return {"paused": True, "step": step, "checkpoint": str(checkpoints / f"step-{step:08d}"),
                     "manifest": manifest, "history": history, "best_validation": best}
         ctx.check_cancelled()
@@ -440,13 +471,14 @@ def train(root: Path, run: dict, prepared: Path, ctx) -> dict:
         provenance={"training_run_id": run["id"], "snapshot_id": run["snapshot_id"],
                     "source_revision": resources["revision"]},
         metadata={"model_type": "yue2_ar_lora", "rank": config["rank"],
+                  "yue2_model": name, "base": provenance,
                   "training_identity": training_identity,
                   "adapter_content_sha256": final_adapter["content_sha256"],
                   "completed_training_steps": config["steps"],
                   "selected_validation_step": selected_step,
                   "selected_validation_loss": selected_validation,
                   "supported_cot": ["off"],
-                  "nar_companion_sha256": resources["files"]["nar_lora_joint_v4.pt"]["sha256"],
+                  "nar_companion_sha256": companion,
                   "training_source_revision": resources["revision"]},
     )
     library.update_training_run(run["id"], state="complete", model_asset_id=model_asset["id"],
@@ -457,4 +489,4 @@ def train(root: Path, run: dict, prepared: Path, ctx) -> dict:
     return {"paused": False, "step": config["steps"], "model_asset": model_asset,
             "selected_step": selected_step, "selected_validation_loss": selected_validation,
             "adapter": str(final), "history": history, "best_validation": best,
-            "nar_companion": str(resource_directory(root) / "nar_lora_joint_v4.pt")}
+            "yue2_model": name, "nar_companion": str(resource_directory(root) / "nar_lora_joint_v4.pt") if companion else None}

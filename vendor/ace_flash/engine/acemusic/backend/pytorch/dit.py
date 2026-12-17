@@ -56,8 +56,9 @@ def map_tensors(path):
 class AceMusicFlashDiT:
     """Encode text conditions and predict a whole song or one streaming window."""
 
-    def __init__(self, assets: Path, device):
+    def __init__(self, assets: Path, device, *, activate=None):
         assets = Path(assets)
+        self.activate = activate
         self.device = torch.device(device)
         config = json.loads((assets / "config.json").read_text())
         if config["patch_size"] != 1:
@@ -99,7 +100,7 @@ class AceMusicFlashDiT:
         # Every Linear of both encoders is stored at 4 bits by default (all of them; 8 bits
         # keeps ``mlp.down_proj`` wide), the token tables never quantized and always on the
         # host (encoder_quant.py).
-        encoder_bits = encoder_quant.requested_bits() if encoder_quant.available() else 0
+        encoder_bits = encoder_quant.requested_bits() if activate is None and encoder_quant.available() else 0
         for name, prefix in (("prompt", "prompt_encoder"), ("lyric", "lyrics_encoder")):
             # Low-VRAM mode: the encoders (2.8 GiB) run once per song. Their host copy is the
             # read-only file mapping itself, so they take no anonymous RAM. On this 16 GB
@@ -248,6 +249,8 @@ class AceMusicFlashDiT:
                     began = mark(f"{name}_pagein", began)
                 if self.low_vram:
                     self._park(name, self.device)
+                if self.activate is not None:
+                    self.activate(name)
                 began = mark(f"{name}_upload", began)
                 tokens = embed(ids).to(self.device)
                 encoded = tower(tokens, tower.positions(ids.shape[1], tokens.dtype))
@@ -259,7 +262,7 @@ class AceMusicFlashDiT:
                         f"ACEMUSIC_ENCODER_BITS={encoder_quant.requested_bits()}; "
                         f"set it to 4 (the default) or 0 to keep the encoders in bfloat16"
                     )
-                cache[text] = encoded
+                cache[text] = encoded.cpu() if self.activate is not None else encoded
                 began = mark(f"{name}_encode", began)
                 if self.low_vram:
                     del tokens
@@ -268,7 +271,7 @@ class AceMusicFlashDiT:
                 if len(cache) > 8:
                     cache.popitem(last=False)
             cache.move_to_end(text)
-            hidden.append(cache[text])
+            hidden.append(cache[text].to(self.device))
         if home is not None:
             self.model.to(home)
         return hidden, hits
@@ -312,12 +315,14 @@ class AceMusicFlashDiT:
         if scale != 1.0:
             raise ValueError("The evaluated Flash DiT recipe uses guidance scale one")
         (prompt, lyric), hits = self._conditions(condition)
+        if self.activate is not None:
+            self.activate("dit")
         self._sync()
         condition_seconds = perf_counter() - started
 
         # The full-song recipe repeats the final token and inserts one silence row for odd lengths.
         padded = frames + (frames % 2 if full_context else 0)
-        source = self.silence.repeat(math.ceil(padded / len(self.silence)), 1)[:padded]
+        source = self.silence.repeat(math.ceil(padded / len(self.silence)), 1)[:padded].to(device)
         codes = torch.as_tensor(music_tokens, dtype=torch.long, device=device)
         codes = torch.cat((codes, codes[-1:].expand(padded - frames)))
         if noise is None:

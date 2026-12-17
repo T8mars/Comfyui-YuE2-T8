@@ -73,7 +73,7 @@ def guide(events, duration):
     return {"sample_rate": rate, "waveform": torch.from_numpy(result[:-1]).reshape(1, 1, -1).expand(1, 2, -1)}
 
 
-def preview(abc, view, page):
+def preview(abc, view, page, *, metrics=None):
     import numpy as np
     import torch
     from PIL import Image
@@ -104,6 +104,8 @@ def preview(abc, view, page):
             )
         data = json.loads((folder / "guide.json").read_text("utf-8"))
         events = data["events"]
+        if metrics is not None:
+            metrics.update(seconds=data["duration"], beats=data["beats"], measures=data["measures"], notes=len(events))
         duration = data["duration"]
         if view == "staff":
             with Image.open(folder / "sheet.png") as sheet:

@@ -279,6 +279,12 @@ class Executor:
 
     def __init__(self, out, cfg, *, python=PYTHON, prefix=()):
         args, env = command(cfg)
+        env.pop("T8_ACE_ADAPTER", None)
+        if cfg.get("lora"):
+            if cfg["runtime"] != "transformers" or cfg["precision"] != "bf16":
+                raise ValueError("ACE LoRA 需要 Transformers BF16")
+            env["T8_ACE_ADAPTER"] = json.dumps(dict(out=str(out), models=cfg["models"],
+                config=dict(loop_depth=cfg["loop_depth"], lora=cfg["lora"], lora_aux=cfg.get("lora_aux"))))
         self.out = out
         self.log = out / "engine.log"
         self.lock = threading.Lock()

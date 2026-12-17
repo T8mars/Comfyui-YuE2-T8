@@ -20,6 +20,7 @@ from .artifacts import (
     verify_hash_manifest,
     write_artifact_manifest,
 )
+from . import yue2_models
 from .config import model_paths, upstream_path
 from .io import atomic_json, within
 from .worker_common import JobContext, configure_environment
@@ -57,22 +58,78 @@ def vae_core_frames_for(request: dict, physical_memory_gib: float | None = None)
     return 1024 if effective_memory_gib >= 20 else 512
 
 
+def loading_mode(request: dict, name: str, *, free_gib=None) -> str:
+    """Choose a BF16 layout without reserving memory owned by other applications."""
+    mode = request.get("model_loading", "auto")
+    if mode != "auto" or request.get("backend") == "vllm":
+        return mode
+    if free_gib is None:
+        try:
+            import torch
+            free_gib = torch.cuda.mem_get_info()[0] / 2**30
+            if sys.platform == "win32":
+                # A WDDM process may see a virtual budget larger than physical free VRAM.
+                from .memory import query_gpu_memory
+                cards = query_gpu_memory().get("gpus", [])
+                if len(cards) == 1:
+                    free_gib = min(free_gib, cards[0]["free_bytes"] / 2**30)
+        except (ImportError, RuntimeError, AssertionError, AttributeError):
+            return mode
+    usable = min(float(request.get("memory_budget_gib", 23.5)) - 2, free_gib - 0.75)
+    depth = yue2_models.DEPTH[name]
+    abc = request.get("abc_sampling") or {}
+    music = request.get("semantic_sampling") or {}
+    tokens = int(music.get("max_tokens", 9000))
+    prompt = sum(len(str(request.get(key, "")).encode()) for key in ("style", "lyrics", "abc")) + 128
+    if request.get("cot", "full") != "off" and not request.get("abc"):
+        prompt += int(abc.get("max_tokens", 4096))
+    streams = 2 if request.get("cfg_scale", 1.01 if request.get("cot") == "off" else 1) != 1 else 1
+    cache = min(24576, prompt + tokens) * streams * depth * 2 * 8 * 128 * 2 / 2**30
+    weights = yue2_models.pin(name)["size"] / 2**30
+    if usable >= weights + cache + 1.25:
+        return "gpu"
+    if usable >= weights * 0.5 + 1.05 + cache:
+        return "staged"
+    return "cpu-offload"
+
+
+def plan_identity(weights: dict) -> dict:
+    name = yue2_models.selected(weights)
+    return {"yue2_model": name, "sha256": yue2_models.pin(name)["sha256"],
+            "vae_sha256": yue2_models.pin(yue2_models.VAE)["sha256"]}
+
+
+def check_plan(plan, weights: dict) -> None:
+    recorded = plan.backbone
+    if (not recorded and yue2_models.selected(weights) == yue2_models.DEFAULT):
+        return  # Older plans predate model selection.
+    if recorded != plan_identity(weights):
+        raise ValueError("乐谱计划的底模与当前选择不一致。请切回原底模，或用 ABC 新建生成任务。")
+
+
 def create_pipe(root: Path, request: dict):
     from yue2 import YuE2Pipeline
 
-    paths = model_paths(root)
+    name = yue2_models.selected(request)
+    paths = model_paths(root, yue2_model=name)
+    mode = loading_mode(request, name)
     backend = request.get("backend", "torch-eager")
     budget = float(request.get("memory_budget_gib", 23.5))
     pipe = YuE2Pipeline.from_pretrained(
         str(paths["model"]), vae=str(paths["vae"]), device="cuda",
         memory_budget_gib=budget, backend=backend, quantization="none",
-        model_loading=request.get("model_loading", "auto"),
+        model_loading=request.get("model_loading", "auto"), resolved_loading=mode,
         offload_ar=bool(request.get("offload_ar", True)), local_files_only=True,
         nar_attention=request.get("nar_attention", "sdpa"),
         nar_query_chunk_size=int(request.get("nar_query_chunk_size", 256)),
         verify_hashes=bool(request.get("verify_hashes", False)), progress=False,
-        vae_core_frames=vae_core_frames_for(request),
+        vae_core_frames=vae_core_frames_for(request, 10 if mode in ("staged", "cpu-offload") else None),
     )
+    if name != yue2_models.DEFAULT:
+        pipe.weights["yue2_model"] = name
+    if isinstance(pipe.weights, dict):
+        # A bad model must fail before even the planning stage.
+        generation_provenance(root, pipe.weights)
     model_asset_id = str(request.get("style_model_asset_id", "")).strip()
     if model_asset_id:
         if backend == "vllm":
@@ -84,36 +141,45 @@ def create_pipe(root: Path, request: dict):
         asset = library.get_asset(model_asset_id)
         if asset.get("kind") != "model" or asset.get("metadata", {}).get("model_type") != "yue2_ar_lora":
             raise ValueError("所选资产不是 YuE2 歌曲风格模型")
+        yue2_models.check_adapter(name, asset.get("metadata", {}))
         supported_cot = asset.get("metadata", {}).get("supported_cot", ["off"])
         if request.get("cot", "full") not in supported_cot:
             raise ValueError("这个歌曲风格模型首期只通过了“直接生成”模式，请将规划模式设为直接生成")
         adapter, _ = library.revision_file(model_asset_id)
         nar = resource_directory(root) / "nar_lora_joint_v4.pt"
-        if not nar.is_file():
-            raise ValueError("这个风格模型需要 v4 NAR 配套资源，请先在训练工作台安装")
         scale = float(request.get("style_model_scale", 1.0))
         expected_ar = inspect_adapter(adapter, scale=scale)
-        expected_nar = {"sha256": file_sha256(nar), "bytes": nar.stat().st_size, "rank": 32,
+        yue2_models.check_adapter(name, expected_ar["metadata"])
+        if (asset["metadata"].get("adapter_content_sha256") and
+                asset["metadata"]["adapter_content_sha256"] != expected_ar["content_sha256"]):
+            raise ValueError("歌曲风格模型与训练记录不一致")
+        if name == yue2_models.FTW and expected_ar["metadata"].get("base") != yue2_models.provenance(root, name, vae=False):
+            raise ValueError("4.6B LoRA 缺少匹配的训练来源")
+        # A zero-strength A/B control must not install the 3B acoustic
+        # companion either. It replaces input/output layers even at AR scale 0.
+        if scale == 0:
+            return pipe
+        if name == yue2_models.DEFAULT and not nar.is_file():
+            raise ValueError("这个风格模型需要 v4 NAR 配套资源，请先在训练工作台安装")
+        expected_nar = None if name == yue2_models.FTW else {"sha256": file_sha256(nar), "bytes": nar.stat().st_size, "rank": 32,
                         "merged_linears": 196, "io_replaced": True,
                         "scaling_convention": "weight_plus_scale_times_B_matmul_A"}
-        original_loader, merged = pipe._load_model, {"done": False}
+        if expected_nar:
+            from .training_resources import manifest as training_manifest
+            if expected_nar["sha256"] != training_manifest()["files"][nar.name]["sha256"]:
+                raise ValueError("3B 声学配套权重校验失败")
         def apply_adapter(model):
-            if not merged["done"]:
-                ar_info = merge_ar_adapter(model, adapter, scale=scale)
-                nar_info = merge_nar_companion(model, nar)
-                if ar_info != expected_ar or nar_info != expected_nar:
-                    raise ValueError("歌曲风格模型运行时身份与加载前校验不一致")
-                merged["done"] = True
+            ar_info = merge_ar_adapter(model, adapter, scale=scale)
+            nar_info = merge_nar_companion(model, nar) if expected_nar else None
+            if ar_info != expected_ar or nar_info != expected_nar:
+                raise ValueError("歌曲风格模型运行时身份与加载前校验不一致")
             return model
-        if pipe.cpu_offload_enabled:
-            pipe.model_transform = apply_adapter
-        else:
-            def load_with_adapter(for_nar=False):
-                return apply_adapter(original_loader(for_nar=for_nar))
-            pipe._load_model = load_with_adapter
+        # Apply exactly once to the CPU model, before moving either tower.
+        pipe.model_transform = apply_adapter
         # Provenance participates in request/checkpoint identity before lazy load.
         pipe.weights["style_adapter"] = expected_ar
-        pipe.weights["nar_companion"] = expected_nar
+        if expected_nar:
+            pipe.weights["nar_companion"] = expected_nar
     return pipe
 
 
@@ -190,6 +256,7 @@ def generate_one(pipe, ctx: JobContext, request: dict, destination: Path, seed: 
         from yue2 import SymbolicPlan
         verify_hash_manifest(resume / "plan", "plan_manifest.json", {"plan.json", "prefix.npy", "abc_tokens.npy"})
         plan = SymbolicPlan.load(resume / "plan")
+        check_plan(plan, pipe.weights)
         if plan.request.to_dict() != song_request.to_dict():
             raise ValueError("恢复计划与请求不一致")
     elif initial_plan is not None:
@@ -197,6 +264,7 @@ def generate_one(pipe, ctx: JobContext, request: dict, destination: Path, seed: 
     else:
         plan = pipe.plan(request=song_request, abc_sampling=kwargs.get("abc_sampling"),
                          cancelled=ctx.cancelled, on_token=ctx.token)
+    plan.backbone = plan_identity(pipe.weights)
     if not (checkpoint / "plan" / "plan_manifest.json").is_file():
         atomic_stage(checkpoint / "plan", lambda temporary: plan.save(temporary))
     ctx.check_cancelled()
@@ -285,6 +353,7 @@ def generation_result(completed: list[dict], requested: int, failures: list[dict
     first = completed[0]
     return {
         "candidates": completed,
+        "yue2_model": first.get("yue2_model", yue2_models.DEFAULT),
         "audio": first["audio"],
         "artifact_dir": first["directory"],
         "truncated": first["truncated"],
@@ -317,6 +386,7 @@ def run_generate(root: Path, ctx: JobContext, request: dict) -> dict:
                 receipt, result = generate_one(pipe, ctx, request, destination, int(seed))
                 completed.append({
                     "index": index + 1,
+                    "yue2_model": yue2_models.selected(request),
                     "seed": int(seed),
                     "directory": str(destination),
                     "audio": str(destination / "audio.flac"),
@@ -344,7 +414,8 @@ def run_generate(root: Path, ctx: JobContext, request: dict) -> dict:
 
 def run_plan(root: Path, ctx: JobContext, request: dict) -> dict:
     destination = ctx.job_dir / "artifacts" / "plan"
-    pipe = create_pipe(root, request)
+    # Planning never allocates a semantic token cache.
+    pipe = create_pipe(root, {**request, "semantic_sampling": {"max_tokens": 0}})
     pipe.on_stage_progress, pipe.on_memory = ctx.progress, ctx.memory
     try:
         kwargs = generation_kwargs(request)
@@ -352,6 +423,7 @@ def run_plan(root: Path, ctx: JobContext, request: dict) -> dict:
         ctx.update("planning", tokens=0)
         plan = pipe.plan(**kwargs, cancelled=ctx.cancelled, on_token=ctx.token)
         ctx.check_cancelled()
+        plan.backbone = plan_identity(pipe.weights)
         plan.save(destination)
         return {"plan_dir": str(destination), "abc": plan.abc, "truncated": bool(plan.truncated),
                 "request": plan.request.to_dict()}
@@ -415,6 +487,7 @@ def run_semantic(root: Path, ctx: JobContext, request: dict) -> dict:
     pipe.on_stage_progress, pipe.on_memory = ctx.progress, ctx.memory
     try:
         provenance = generation_provenance(root, pipe.weights)
+        check_plan(plan, pipe.weights)
         ctx.update("semantic", tokens=0)
         semantic = pipe.generate_semantic(plan, sampling=request.get("semantic_sampling"),
                                           cancelled=ctx.cancelled, on_token=ctx.token)
@@ -535,6 +608,7 @@ def run_render_plan(root: Path, ctx: JobContext, request: dict) -> dict:
     pipe.on_stage_progress, pipe.on_memory = ctx.progress, ctx.memory
     ctx.root = root
     try:
+        check_plan(plan, pipe.weights)
         generated = {**request, **plan.request.to_dict()}
         receipt, result = generate_one(pipe, ctx, generated, destination, plan.request.seed, initial_plan=plan)
         return {"audio": str(destination / "audio.flac"), "artifact_dir": str(destination),
@@ -557,7 +631,17 @@ def run_doctor(root: Path, ctx: JobContext, request: dict) -> dict:
         raise RuntimeError("自检失败：未检测到 CUDA/HIP 兼容 GPU")
     if not torch.cuda.is_bf16_supported():
         raise RuntimeError("自检失败：GPU 不支持 BF16")
-    verified = verify_bundle(root, progress=False)
+    name = yue2_models.selected(request)
+    folder = yue2_models.model_directory(root, strict=True)
+    if "yue2_model" not in request and not (folder / name).is_dir() and (folder / yue2_models.FTW).is_dir():
+        name = yue2_models.FTW
+    if name == yue2_models.DEFAULT and "yue2_model" not in request:
+        verified = verify_bundle(root, progress=False)
+        if (folder / yue2_models.FTW / "model.safetensors").is_file():
+            verified[yue2_models.FTW] = yue2_models.inspect_files(folder, yue2_models.FTW, full=True)
+    else:
+        yue2_models.provenance(root, name, vae=True)
+        verified = {key: yue2_models.inspect_files(folder, key, full=True) for key in (name, yue2_models.VAE)}
     packages = {name: importlib.metadata.version(name) for name in
                 ("torch", "transformers", "huggingface-hub", "safetensors", "tiktoken", "soundfile")}
     hip_version = getattr(torch.version, "hip", None)
@@ -569,10 +653,11 @@ def run_doctor(root: Path, ctx: JobContext, request: dict) -> dict:
         "cuda_available": True,
         "bf16_supported": True,
         "gpu": torch.cuda.get_device_name(0),
-        "model": verified["YuE2-3B"],
+        "model": verified[name], "yue2_model": name,
+        "backbones": {key: verified[key] for key in yue2_models.DEPTH if key in verified},
         "vae": verified["YuE2-Vae"],
-        "sheetsage": verified["SheetSage2"],
-        "mert": verified["MERT-v2-FullSong"],
+        "sheetsage": verified.get("SheetSage2"),
+        "mert": verified.get("MERT-v2-FullSong"),
     }
     atomic_json(ctx.job_dir / "artifacts" / "doctor.json", result)
     return result

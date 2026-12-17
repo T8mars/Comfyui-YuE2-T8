@@ -89,3 +89,9 @@ values are recorded in `app/yue2_app/yue2_training_assets.json`.
 The WebUI bundles Bootstrap Icons 1.13.1. Bootstrap Icons is Copyright (c)
 2019-2025 The Bootstrap Authors and licensed under MIT. The full license is at
 `app/web/vendor/BOOTSTRAP-ICONS-LICENSE.txt`.
+
+## YuE2-RS-FTW-4.6B v2
+
+[goldhub / YuE2-RS-FTW-4.6B_v2](https://huggingface.co/goldhub/YuE2-RS-FTW-4.6B_v2/tree/989cd2a56cdf68c3c4eb0da0831c5e0cdafa1f59) is based on [m-a-p / YuE2-3B](https://huggingface.co/m-a-p/YuE2-3B). The upstream model card specifies CC BY-NC-SA 4.0. The local full bundle carries the original, unmodified BF16 weights, upstream LICENSE, model card, and base notices under `models/YuE2-RS-FTW-4.6B_v2/`. Code-only packages omit the weights. Retain the upstream attribution and license files when sharing the model.
+
+BF16 SHA-256 `931726c912d105c115645e6428e49fd53b5c878eff212796212dd2e9ecceadca`.

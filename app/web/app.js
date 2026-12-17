@@ -153,8 +153,8 @@ function renderPanelResults(jobs) {
   const projectId = String(window.workbenchProjectId?.() || '');
   const scope = projectId || '__global__';
   const scopedProject = job => String(job.project_id || job.request?.project_id || job.request?.generate?.project_id || '');
-  for (const panel of ['create', 'plan', 'remix', 'cover', 'midi']) {
-    const target = $(panel==='midi'?'#midi-gen-result':`#${panel}-result`);
+  for (const panel of ['create', 'plan', 'remix', 'cover', 'midi', 'training']) {
+    const target = panel==='training'?$('#act-result'):$(panel==='midi'?'#midi-gen-result':`#${panel}-result`);
     if (!target) continue;
     const job = jobs.find(item => (item.kind.startsWith("ace_") || ['generate', 'reference_cover', 'voice_convert', 'render_plan', 'decode', 'mulacover_remix'].includes(item.kind)) && resultPanel(item) === panel && scopedProject(item) === projectId);
     if (!job) {
@@ -166,7 +166,7 @@ function renderPanelResults(jobs) {
       target.dataset.projectScope = scope;
       continue;
     }
-    const signature = `${scope}:${job.id}:${job.status}:${job.kind.startsWith("ace_")?[job.stage,job.ace_precision,job.archive_removed,job.resumable,job.asset_error].join("/"):""}:${job.result?.completed_candidates || 0}:${job.asset_ids?.length||0}:${job.ace_sessions?.map(x=>x.status+Boolean(x.frames)).join()||""}:${job.resumed_by||""}`;
+    const signature = `${scope}:${panel==="training"?job.completed:""}:${job.id}:${job.status}:${job.kind.startsWith("ace_")?[job.stage,job.ace_precision,job.archive_removed,job.resumable,job.asset_error].join("/"):""}:${job.result?.completed_candidates || 0}:${job.asset_ids?.length||0}:${job.ace_sessions?.map(x=>x.status+Boolean(x.frames)).join()||""}:${job.resumed_by||""}`;
     const olderMidi = panel==='midi' && job.status!=='complete' ? jobs.find(item=>item.id!==job.id&&item.kind==='mulacover_remix'&&resultPanel(item)==='midi'&&scopedProject(item)===projectId&&item.status==='complete'&&item.result?.audio) : null;
     const previous = observedJobs.get(job.id);
     observedJobs.set(job.id, job.status);
@@ -249,6 +249,12 @@ Object.assign(window, {localInputReference, inputHasSource, clearLocalInputRefer
 
 function formObject(form) {
   const data = Object.fromEntries(new FormData(form).entries());
+  if (data.yue2_max_seconds !== undefined) {
+    const seconds = Number(data.yue2_max_seconds);
+    delete data.yue2_max_seconds;
+    if (!Number.isInteger(seconds) || seconds < 0 || seconds > 360) throw new Error('歌曲时长上限必须是 0 到 360 的整数');
+    if (seconds) data.semantic_sampling = {min_tokens: Math.min(200, seconds * 25), max_tokens: seconds * 25};
+  }
   if (data.seed !== undefined) data.seed = safeSeed(data.seed);
   if (data.candidates !== undefined) data.candidates = Number(data.candidates);
   for (const key of ['cfg_scale', 'memory_budget_gib', 'nar_query_chunk_size', 'style_model_scale']) if (data[key] !== undefined) data[key] = Number(data[key]);
@@ -315,7 +321,7 @@ function kindLabel(kind) {
 }
 
 function stageLabel(stage) {
-  if (stage?.startsWith('ace_')) return ({ace_continued:'已转入续作',ace_loading:'加载 ACE 模型',ace_generate:'生成中',ace_abc:'编写乐谱',ace_plan:'规划编曲',ace_audio:'合成音频',ace_dit:'生成音频',ace_decoder:'解码音频',ace_export:'导出作品',ace_notation:'渲染乐谱',ace_transcribe:'识别旋律'})[stage]||'ACE 处理中';
+  if (stage?.startsWith('ace_')) return ({ace_fit_loading:'加载训练权重',ace_fit_training:'训练 LoRA',ace_fit_checkpoint:'保存训练检查点',ace_fit_probe:'检查训练样本',ace_fit_validation:'评估验证集',ace_fit_conditions:'处理声学条件',ace_dataset:'准备训练集',ace_encode_music:'分析全曲音乐序列',ace_encode_dit:'提取整曲人声与伴奏特征',ace_audition:'生成盲听对照',ace_continued:'已转入续作',ace_loading:'加载 ACE 模型',ace_generate:'生成中',ace_abc:'编写乐谱',ace_plan:'规划编曲',ace_audio:'合成音频',ace_dit:'生成音频',ace_decoder:'解码音频',ace_export:'导出作品',ace_notation:'渲染乐谱',ace_transcribe:'识别旋律'})[stage]||'ACE 处理中';
   return ({
     queued: '等待开始', starting: '正在加载模型', candidate: '正在准备生成版本',
     midi_decode: '正在解码音乐', midi_tempo: '正在估计速度', midi_notes: '正在识别旋律与鼓组',
@@ -349,6 +355,9 @@ function stageHint(job) {
     if(job.status==='pausing')return '正在保存进度，请等到任务显示已安全暂停后再关闭服务。';
     if(job.status==='cancelling')return '正在停止生成并释放显存。';
     if(job.stage==='ace_loading')return '正在加载本地模型。首次编译可能需要几分钟，完成后会自动继续。';
+    if(job.kind==='ace_train')return job.stage==='ace_transcribe'?'正在本地转谱，长录音可能需要几分钟。':(job.total?'已到第 '+job.completed+' / '+job.total+' 步。训练损失和试听结果可在训练工作台查看。':'正在读取样本并准备 ACE 训练。');
+    if(job.kind==='ace_compare')return '正在用同一种子生成两版对照，请完成试听后再投票。';
+    if(job.kind==='ace_merge')return '正在另存 BF16 模型，原模型保留。';
     if(job.kind==='ace_preview')return '正在准备谱面和导听音频。';
     if(job.kind==='ace_transcribe')return '正在识别原曲旋律并整理 ABC 乐谱。';
     if(job.stage==='ace_export')return '正在写入作品和参数文件。';
@@ -492,6 +501,9 @@ async function saveModelDirectory(value) {
 function taskSteps(job) {
   if(job.kind.startsWith('ace_')){
     const step=job.stage;
+    if(job.kind==='ace_train')return [['starting','准备'],['ace_loading','加载'],['ace_transcribe','录音转谱'],[step?.startsWith('ace_fit_')?step:'ace_dataset','训练与验证']];
+    if(job.kind==='ace_compare')return [['starting','准备'],['ace_audition','生成对照'],['ace_export','导出']];
+    if(job.kind==='ace_merge')return [['starting','准备'],['ace_export','导出模型']];
     if(job.kind==='ace_preview')return [['starting','准备乐谱'],['ace_notation','渲染与导听']];
     if(job.kind==='ace_transcribe')return [['starting','读取原曲'],['ace_loading','加载模型'],['ace_transcribe','识别乐谱']];
     return [['starting','启动'],['ace_loading','加载模型'],
@@ -609,11 +621,11 @@ function updateBoundButtons(jobs, queued, hiddenQueued = 0) {
 
 function renderRunningJob(job) {
   const summary = job.summary ? `<p class="task-summary">${escapeHtml(job.summary)}</p>` : '';
-  return `<article class="running-job"><div class="task-card-head"><div><span class="task-type">当前正在执行 · ${escapeHtml(kindLabel(job.kind))}</span><b>${escapeHtml(stageLabel(['pausing','cancelling'].includes(job.status)?job.status:job.stage))}</b></div><button class="danger compact" type="button" data-cancel-job="${escapeHtml(job.id)}" ${job.status === 'cancelling' || job.stage==='ace_export' ? 'disabled' : ''}>${job.stage==='ace_export'?'正在导出…':job.status === 'cancelling' ? '正在取消…' : '取消本任务'}</button></div><p class="task-hint">${escapeHtml(stageHint(job))}</p>${summary}${stepsFor(job)}<div class="task-meta"><span>${escapeHtml(sourceLabel(job.source))}</span><span>已运行 ${elapsed(job)}</span><span title="${escapeHtml(job.id)}">任务 ${escapeHtml(shortId(job.id))}</span></div></article>`;
+  return `<article class="running-job"><div class="task-card-head"><div><span class="task-type">当前正在执行 · ${escapeHtml(kindLabel(job.kind) + (job.yue2_model ? " · " + job.yue2_model : ""))}</span><b>${escapeHtml(stageLabel(['pausing','cancelling'].includes(job.status)?job.status:job.stage))}</b></div><button class="danger compact" type="button" data-cancel-job="${escapeHtml(job.id)}" ${job.status === 'cancelling' || job.stage==='ace_export' ? 'disabled' : ''}>${job.stage==='ace_export'?'正在导出…':job.status === 'cancelling' ? '正在取消…' : '取消本任务'}</button></div><p class="task-hint">${escapeHtml(stageHint(job))}</p>${summary}${stepsFor(job)}<div class="task-meta"><span>${escapeHtml(sourceLabel(job.source))}</span><span>已运行 ${elapsed(job)}</span><span title="${escapeHtml(job.id)}">任务 ${escapeHtml(shortId(job.id))}</span></div></article>`;
 }
 
 function renderQueuedJob(job, position) {
-  return `<li class="queue-job"><div class="queue-position"><b>第 ${position + 1} 位</b><span>等待开始</span></div><div class="queue-copy"><b>${escapeHtml(kindLabel(job.kind))}</b><p>${escapeHtml(job.summary || '等待前面的任务完成')}</p><small>${escapeHtml(sourceLabel(job.source))} · ${submittedAt(job)} 提交 · ${escapeHtml(shortId(job.id))}</small></div><button class="danger compact" type="button" data-cancel-job="${escapeHtml(job.id)}">取消排队</button></li>`;
+  return `<li class="queue-job"><div class="queue-position"><b>第 ${position + 1} 位</b><span>等待开始</span></div><div class="queue-copy"><b>${escapeHtml(kindLabel(job.kind) + (job.yue2_model ? " · " + job.yue2_model : ""))}</b><p>${escapeHtml(job.summary || '等待前面的任务完成')}</p><small>${escapeHtml(sourceLabel(job.source))} · ${submittedAt(job)} 提交 · ${escapeHtml(shortId(job.id))}</small></div><button class="danger compact" type="button" data-cancel-job="${escapeHtml(job.id)}">取消排队</button></li>`;
 }
 
 function renderTaskCenter(healthData, jobs) {
@@ -650,9 +662,10 @@ function renderTaskCenter(healthData, jobs) {
 }
 
 function renderHealth(data) {
-  const ready = data.ready.capabilities?.generation && data.ready.capabilities?.transcription;
+  window.yue2Models?.refresh(data.ready);
+  const ready = data.ready.capabilities?.generation;
   $('#health-dot').className = `dot ${ready ? 'ok' : 'bad'}`;
-  $('#health-title').textContent = ready ? '运行环境已就绪' : '运行环境不完整';
+  $('#health-title').textContent = ready ? (data.ready.capabilities?.transcription ? '运行环境已就绪' : '歌曲生成已就绪') : '运行环境不完整';
   const renderer = data.ready.capabilities?.score_renderer ? '乐谱渲染可用' : '乐谱渲染器未安装';
   const voice = data.ready.capabilities?.voice_conversion ? '参考音色可用' : '参考音色组件未安装';
   const missing = [];
@@ -699,6 +712,10 @@ async function submit(kind, request, resultTarget, button = null, projectScope =
     if (generation) {
       generation.memory_budget_gib = generationMemoryBudget();
       generation.model_loading = generationModelLoading();
+      if (kind !== 'mulacover_remix') {
+        const panel = resultTarget?.closest('.panel')?.id || 'create';
+        generation.yue2_model = window.yue2Models.value(panel);
+      }
     }
     const activeProject = projectScope;
     if (activeProject && kind.startsWith('ace_')) request.project_id = activeProject;
@@ -856,7 +873,7 @@ function renderJob(job, target) {
     const midiEdit=job.kind==='mulacover_remix'&&relativeAudio(job,result.melody_midi)?`<button class="ghost" type="button" onclick="midiOpenJobCondition('${job.id}')">编辑本次 MIDI 条件</button>`:rel?`<button class="ghost" type="button" ${fileAttr} onclick="midiOpenJobAudio('${job.id}',this.dataset.audioRelative)">提取并编辑 MIDI</button>`:'';
     const info=[details,`任务 ${escapeHtml(shortId(job.id))}`].filter(Boolean).join(' · ');
     const badge=!url?'音频不可用':truncated?'已截断':'完整';
-    return `<article class="result-card"><header><div><b>${escapeHtml(kindLabel(job.kind))}${url?' · 可试听':''}</b><div class="meta">${info}</div></div><span class="badge">${badge}</span></header>${player}<div class="toolbar">${download}${resultFiles(job)}${remixVoice}${midiEdit}${TERMINAL.has(job.status)?`<button class="ghost" onclick="exportJob('${job.id}',this)">导出全部文件</button>`:''}</div>${stemPlayers(job,{...result,...candidate})}</article>`;
+    return `<article class="result-card"><header><div><b>${escapeHtml(kindLabel(job.kind) + (job.yue2_model ? " · " + job.yue2_model : ""))}${url?' · 可试听':''}</b><div class="meta">${info}</div></div><span class="badge">${badge}</span></header>${player}<div class="toolbar">${download}${resultFiles(job)}${remixVoice}${midiEdit}${TERMINAL.has(job.status)?`<button class="ghost" onclick="exportJob('${job.id}',this)">导出全部文件</button>`:''}</div>${stemPlayers(job,{...result,...candidate})}</article>`;
   }).join('');
 }
 
@@ -1368,8 +1385,8 @@ async function loadHistory() {
       const canClean=['complete','failed','cancelled'].includes(job.status);
       const select=`<input type="checkbox" class="cleanup-select" data-select-job="${job.id}" aria-label="选择清理：${escapeHtml(jobName)}" ${canClean?'':'disabled'} title="${canClean?'可选择清理；执行前检查引用':'正在运行、排队或暂停的任务会保留'}">`;
       const clean=canClean?`<button class="ghost compact" type="button" data-clean-job="${job.id}" aria-label="清理：${escapeHtml(jobName)}">清理任务</button>`:'';
-      if(job.kind.startsWith('ace_') && window.aceStudio) return `<article class="history-card"><header>${select}<div><b>${escapeHtml(kindLabel(job.kind))} · ${job.resumed_by?'已续作':escapeHtml(stageLabel(job.status))}</b><div class="meta">${job.id} · ${escapeHtml(job.summary)}</div></div></header>${window.aceStudio.cards(job,true)}<div class="toolbar">${job.status==='failed'?'<button class="ghost compact" onclick="openDirectory(\'logs\')">打开日志目录</button>':''}${clean}</div></article>`;
-      return `<article class="history-card"><header>${select}<div><b>${escapeHtml(kindLabel(job.kind))}</b><div class="meta">${escapeHtml(job.id)} · ${new Date(job.created_at * 1000).toLocaleString()} · ${escapeHtml(sourceLabel(job.source))}</div>${job.summary?`<div class="meta">${escapeHtml(job.summary)}</div>`:''}</div></header><b class="status-${job.status}">${escapeHtml(job.status === 'running' ? stageLabel(job.stage) : stageLabel(job.status))}</b>${errorBlock}${partialMidi}${historyMedia(job)}<div class="toolbar">${resultFiles(job)}${midiResult}${exportButton}${retryButton}${logButtons}${clean}</div><pre class="job-log hidden"></pre></article>`;
+      if(job.kind.startsWith('ace_') && window.aceStudio) return `<article class="history-card"><header>${select}<div><b>${escapeHtml(kindLabel(job.kind) + (job.yue2_model ? " · " + job.yue2_model : ""))} · ${job.resumed_by?'已续作':escapeHtml(stageLabel(job.status))}</b><div class="meta">${job.id} · ${escapeHtml(job.summary)}</div></div></header>${window.aceStudio.cards(job,true)}<div class="toolbar">${job.status==='failed'?'<button class="ghost compact" onclick="openDirectory(\'logs\')">打开日志目录</button>':''}${clean}</div></article>`;
+      return `<article class="history-card"><header>${select}<div><b>${escapeHtml(kindLabel(job.kind) + (job.yue2_model ? " · " + job.yue2_model : ""))}</b><div class="meta">${escapeHtml(job.id)} · ${new Date(job.created_at * 1000).toLocaleString()} · ${escapeHtml(sourceLabel(job.source))}</div>${job.summary?`<div class="meta">${escapeHtml(job.summary)}</div>`:''}</div></header><b class="status-${job.status}">${escapeHtml(job.status === 'running' ? stageLabel(job.stage) : stageLabel(job.status))}</b>${errorBlock}${partialMidi}${historyMedia(job)}<div class="toolbar">${resultFiles(job)}${midiResult}${exportButton}${retryButton}${logButtons}${clean}</div><pre class="job-log hidden"></pre></article>`;
     });
     syncHistoryCards(jobs,markup, `<div class="empty-state"><i class="bi bi-clock-history"></i><b>还没有符合条件的任务</b><p>${historyHasFilters?'清除筛选可查看全部任务记录。':'完成的任务会显示在这里。'}</p>${historyHasFilters?'<button id="clear-history-filters" class="ghost compact" type="button">清除筛选</button>':''}</div>`);
     const clearHistory=$('#clear-history-filters');if(clearHistory)clearHistory.onclick=()=>{$('#history-status').value='';$('#history-kind').value='';$('#history-project').value='';$('#history-query').value='';changeHistoryFilter();};

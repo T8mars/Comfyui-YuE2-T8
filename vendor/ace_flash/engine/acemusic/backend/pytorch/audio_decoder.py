@@ -104,7 +104,7 @@ class AceMusicFlashAudioDecoder:
             spectrum = torch.complex(channel[:, 0], channel[:, 1]).transpose(1, 2)
             spectrum = F.pad(spectrum, (0, 0, 0, 1))  # the head omits the Nyquist bin
             waveforms.append(
-                istft_center_true(spectrum, 4096, 480, 4096, self.window, len(latent) * self.samples_per_latent)[0]
+                istft_center_true(spectrum, 4096, 480, 4096, self.window.to(spectrum.device), len(latent) * self.samples_per_latent)[0]
             )
         return torch.stack(waveforms, dim=1)
 

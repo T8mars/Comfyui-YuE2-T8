@@ -1,0 +1,69 @@
+#training:not(.act-active) #acetr, #training.act-active :is(.training-layout,#training-resource-card,#training-refresh) { display:none }
+#training .training-switch { flex-wrap:wrap }
+#acetr { display:grid; gap:16px; min-width:0 }
+.act-layout { display:grid; gap:16px; grid-template-columns:minmax(0,1.25fr) minmax(0,1fr); align-items:start }
+.act-card { border:1px solid var(--line);background:white;border-radius:16px;padding:clamp(14px,2vw,24px);display:grid;gap:15px;min-width:0;overflow-wrap:anywhere }
+.act-card :is(p,h3) {margin:0}
+.act-grid { display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:14px;align-items:end }
+.act-wide { grid-template-columns:minmax(212px,2fr) repeat(4,minmax(102px,1fr)) }
+.act-card :is(input:not([type=checkbox]),select,textarea,audio) {width:100%;min-width:0;max-width:100%}
+.act-card label {min-width:0}
+.act-card .toolbar,.act-row { display:flex;gap:10px;flex-wrap:wrap;align-items:center }
+.act-row {justify-content:space-between}
+#act-message { margin:0;color:var(--accent-strong);overflow-wrap:anywhere }
+#act-message:empty {display:none}
+#act-sessions,#act-tracks { max-height:320px;overflow:auto }
+#act-sessions .check {padding:8px 4px;line-height:1.6}
+#act-tracks article {margin-block:12px;padding:12px;border-radius:10px;background:#f7f8fc;display:grid;gap:10px}
+#act-external details {margin-top:14px}
+#act-external summary {cursor:pointer}
+.act-card .act-warning {color:#934314;background:#fff7e7;padding:10px 14px;border-radius:8px}
+.act-card audio {height:42px}
+.act-card small {color:#485774}
+.act-card a[download] {color:var(--accent-strong);margin-right:8px}
+.act-card progress {width:100%;accent-color:var(--accent)}
+@media(max-width:1140px){.act-wide {grid-template-columns:repeat(2,minmax(0,1fr))}.act-wide label:first-child{grid-column:1/-1}}
+@media(max-width:930px){.act-layout {grid-template-columns:100%}}
+@media(max-width:580px){.act-grid{grid-template-columns:100%}#training .training-switch button{padding:10px 6px}.act-card .toolbar button{width:100%}}
+
+.training-help-actions { display:flex; flex-wrap:wrap; gap:10px; align-items:center }
+[data-training-guide] i { color:var(--accent-strong); margin-right:3px }
+#training-guide {
+  width:min(620px,calc(100vw - 28px)); max-width:none; padding:0;
+  max-height:calc(100vh - 36px); max-height:min(760px,calc(100dvh - 36px));
+  color:var(--text); border:1px solid var(--line); border-radius:18px;
+  background:var(--panel); box-shadow:0 24px 72px #12203b30; overflow:hidden;
+}
+#training-guide[open] { display:flex; flex-direction:column }
+#training-guide::backdrop { background:rgba(17,27,53,.4) }
+#training-guide [hidden] { display:none !important }
+#training-guide .tg-header {
+  display:flex; align-items:center; justify-content:space-between; gap:12px;
+  padding:20px 24px 14px; border-bottom:1px solid var(--line);
+}
+#tg-engine { font-size:11px; margin:0 0 4px }
+#tg-title { font-size:21px }
+#training-guide .tg-body {
+  min-height:0; padding:18px 24px 12px; overflow:auto; overscroll-behavior:contain;
+  font-size:14px; line-height:1.75; overflow-wrap:anywhere;
+}
+#training-guide :focus-visible { outline:2px solid var(--accent); outline-offset:-2px }
+#training-guide .tg-intro { background:var(--accent-soft); margin:0 0 8px; padding:12px 16px; border-radius:10px }
+#training-guide strong { display:block; color:var(--accent-strong); margin-bottom:2px }
+#training-guide details { padding:0; margin:0; border:0 }
+#training-guide details+details { border-top:1px solid var(--line) }
+#training-guide summary { cursor:pointer; font-size:15px; font-weight:700; padding:13px 0 }
+#training-guide summary::marker, #training-guide li::marker { color:var(--accent-strong); font-weight:700 }
+#training-guide details p, #training-guide ol { color:#3b4a64; margin:0 0 14px }
+#training-guide ol { padding-left:1.6em }
+#training-guide li { padding-left:3px; margin-bottom:7px }
+#training-guide .tg-example { background:var(--panel-soft); border-left:3px solid var(--blue-line); padding:9px 14px }
+#training-guide .tg-example b { display:block; color:var(--text) }
+#training-guide code { font-size:.95em; white-space:normal; overflow-wrap:anywhere }
+html:has(#training-guide[open]) { overflow:hidden }
+@media(max-width:580px) {
+  #training-guide .tg-header { padding:14px 16px }
+  #training-guide .tg-body { padding:14px 16px 8px }
+  #training-guide .tg-intro { padding:10px 12px }
+  #training-guide summary { font-size:14px }
+}

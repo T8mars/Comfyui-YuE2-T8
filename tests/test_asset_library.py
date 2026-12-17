@@ -332,6 +332,20 @@ class AssetLibraryTest(unittest.TestCase):
                                                              "training_identity": "fixed"})
         self.assertEqual(training_checkpoints(self.library, run["id"]),
                          [{"step": 100, "name": "step-00000100", "current": True}])
+        # Completed runs have no last_checkpoint. Preview must use the exported
+        # (best validation) model even when a later checkpoint exists.
+        later = checkpoint.with_name("step-00000200")
+        later.mkdir()
+        for name, content in files.items():
+            (later / name).write_bytes(content)
+        (later / "manifest.json").write_text(json.dumps({**manifest, "step": 200}), encoding="utf-8")
+        self.library.update_training_run(run["id"], state="complete",
+                                         config={"selected_step": 100, "training_identity": "fixed"})
+        self.assertEqual([item["step"] for item in training_checkpoints(self.library, run["id"])
+                          if item["current"]], [100])
+        self.library.update_training_run(run["id"], state="draft",
+                                         config={"last_checkpoint": str(checkpoint), "training_identity": "fixed"})
+
 
         model_source = self.root / "adapter.safetensors"
         model_source.write_bytes(b"model")

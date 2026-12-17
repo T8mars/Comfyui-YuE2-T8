@@ -8,11 +8,12 @@ import shutil
 import tempfile
 import uuid
 
-VERSION = "2.0.10"
-BACKUP = "userdata/studio-updates/2.0.10"
-ROOT_FILES = {"studio-files.json","T8 音乐工作室.exe","整合包启动.bat","启动本地整合包.bat","start_webui.bat",
+VERSION = "2.3.0"
+BACKUP = "userdata/studio-updates/2.3.0"
+ROOT_FILES = {"scripts/configure_models.ps1", "vendor/yue2/cuda_graph.py", "vendor/yue2/nar.py", "vendor/yue2/offloading.py",
+              "vendor/yue2/pipeline.py", "studio-files.json","T8 音乐工作室.exe","整合包启动.bat","启动本地整合包.bat","start_webui.bat",
               "使用说明.md","升级旧版整合包.bat","回退整合包.bat","THIRD_PARTY_NOTICES.md",
-              "scripts/start_local.ps1","scripts/studio_upgrade.py","scripts/launcher/YuE2Launcher.cs",
+              "安装整曲录音研究组件.bat","scripts/start_local.ps1","scripts/studio_upgrade.py","scripts/launcher/YuE2Launcher.cs",
               "scripts/launcher/build_launcher.ps1","README.md","USER_GUIDE.md","CHANGELOG.md"}
 
 
@@ -83,8 +84,8 @@ def upgrade(source, target, rollback=False):
     if receipt.exists():
         raise ValueError("已升级或上次升级中断。请先检查版本或回退")
     version=(target/"app/yue2_app/__init__.py").read_text(encoding="utf-8-sig")
-    if not any(f'"{v}"' in version for v in ("1.6.14","2.0.0","2.0.1","2.0.2","2.0.3","2.0.4","2.0.5","2.0.6","2.0.7","2.0.8","2.0.9")):
-        raise ValueError("此更新包适用于 v1.6.14、v2.0.0、v2.0.1、v2.0.2、v2.0.3、v2.0.4、v2.0.5、v2.0.6、v2.0.7、v2.0.8 和 v2.0.9，其他版本请独立解压完整版")
+    if not any(f'"{v}"' in version for v in ("1.6.14","2.0.0","2.0.1","2.0.2","2.0.3","2.0.4","2.0.5","2.0.6","2.0.7","2.0.8","2.0.9","2.0.10","2.1.0","2.1.1","2.2.0","2.2.1")):
+        raise ValueError("此更新包适用于 v1.6.14、v2.0.0、v2.0.1、v2.0.2、v2.0.3、v2.0.4、v2.0.5、v2.0.6、v2.0.7、v2.0.8、v2.0.9、v2.0.10、v2.1.0、v2.1.1、v2.2.0 和 v2.2.1，其他版本请独立解压完整版")
     files=json.loads((source/"studio-files.json").read_text(encoding="utf-8"))
     if files["version"]!=VERSION or not files["files"]:
         raise ValueError("更新清单格式错误")
@@ -128,4 +129,4 @@ if __name__=="__main__":
         upgrade(Path(__file__).resolve().parents[1],args.target,args.rollback)
     except Exception as exc:
         raise SystemExit("未完成操作。"+str(exc))
-    print("已回退，项目与模型均已保留。" if args.rollback else "已升级为 T8 音乐工作室 v2.0.10。旧项目与模型均已保留。")
+    print("已回退，项目与模型均已保留。" if args.rollback else "已升级为 T8 音乐工作室 v2.3.0。旧项目与模型均已保留。")

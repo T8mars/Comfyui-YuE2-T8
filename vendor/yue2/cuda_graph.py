@@ -72,8 +72,10 @@ class GraphAR:
         if attention_backend not in {"auto", "flash", "cudnn", "sdpa"}:
             raise ValueError("attention_backend must be auto, flash, cudnn, or sdpa")
         fused = self.device.type == "cuda" and self.dtype in {torch.bfloat16, torch.float16} and config.head_dim % 8 == 0
-        flash = fused and config.head_dim <= 256 and hasattr(torch.ops.aten, "_flash_attention_forward") and (
-            "seqused_k" in str(torch.ops.aten._flash_attention_forward.default._schema))
+        flash = (fused and config.head_dim <= 256
+                 and getattr(torch.backends.cuda, "is_flash_attention_available", lambda: False)()
+                 and hasattr(torch.ops.aten, "_flash_attention_forward") and
+                 "seqused_k" in str(torch.ops.aten._flash_attention_forward.default._schema))
         # Torch 2.10 is pinned by the package. Its native variable-length FA
         # accepts GPU effective lengths; the public masked SDPA can select a
         # much slower math kernel. Keep a cuDNN/public-SDPA fallback explicit.
@@ -91,7 +93,7 @@ class GraphAR:
             if getattr(torch.version, "hip", None) is not None:
                 attention_backend = "sdpa"
             else:
-                attention_backend = "flash" if flash else "cudnn" if fused and torch.backends.cudnn.is_available() else "sdpa"
+                attention_backend = "flash" if flash else "sdpa"
         if attention_backend == "flash" and not flash:
             raise ValueError("Pinned PyTorch variable-length CUDA FlashAttention is unavailable")
         if attention_backend == "cudnn" and not (fused and torch.backends.cudnn.is_available()):

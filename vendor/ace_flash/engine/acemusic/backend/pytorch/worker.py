@@ -126,6 +126,8 @@ def serve(args):
     with report_model_loads(output, "pytorch"):
         with model_load("DiT", args.dit):
             dit = AceMusicFlashDiT(args.dit, device=device)
+            from ...finetune.studio import activate
+            activate(dit.model, "dit")
             synchronize()
         with model_load("Audio decoder", args.decoder):
             decoder = AceMusicFlashAudioDecoder(args.decoder, device=device)

@@ -7,7 +7,7 @@ $DefaultModels = Join-Path $KitRoot 'models'
 Write-Host 'YuE2 模型路径设置' -ForegroundColor Cyan
 Write-Host "模型仓库：https://huggingface.co/t8star/YuE2-Comfy"
 Write-Host "默认目录：$DefaultModels"
-Write-Host '指定的文件夹必须直接包含 YuE2-3B、YuE2-Vae、SheetSage2、MERT-v2-FullSong、Seed-VC 和 Demucs。'
+Write-Host '歌曲生成需要 YuE2-Vae 和 YuE2-3B 或 YuE2-RS-FTW-4.6B_v2。其他功能请按需安装对应资源。'
 if (-not $ModelsDirectory) {
     $ModelsDirectory = Read-Host '输入模型文件夹；直接回车恢复默认目录'
 }

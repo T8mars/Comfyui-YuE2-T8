@@ -248,6 +248,9 @@ def archive_info(root, queue, job, execute=False):
 
 def get(handler,parsed,store,root):
     query={k:v[0] for k,v in urllib.parse.parse_qs(parsed.query).items()}
+    if parsed.path=="/api/ace/training":
+        from .ace_training import inventory
+        return handler._json(200,inventory(root))
     if parsed.path=="/api/ace/status":
         return handler._json(200,ace.diagnostics(root))
     if parsed.path=="/api/ace/examples":
@@ -270,6 +273,9 @@ def post(handler,parsed,store,root):
         return handler._json(200,ace.diagnostics(root,True))
     with store.storage_lock:
         store.assert_writable()
+        if parsed.path=="/api/ace/rate":
+            from .ace_training import rate
+            return handler._json(200,rate(root,data))
         if parsed.path=="/api/ace/settings":
             if store.state()["current_job"] or store.state()["queued"]:
                 raise ValueError("请等待当前队列完成再修改 ACE 环境")

@@ -255,7 +255,8 @@ def render(song, fmt, folder, page):
         if not 1 <= page <= count:
             raise ValueError(f"Choose page 1-{count}（总页数 {count}，当前请求第 {page} 页）")
     (folder / "guide.json").write_text(
-        json.dumps(dict(events=events, pages=count, duration=duration), allow_nan=False), "utf-8"
+        json.dumps(dict(events=events, pages=count, duration=duration, beats=float(song.highestTime),
+                        measures=max((len(p.getElementsByClass(stream.Measure)) for p in song.parts), default=0)), allow_nan=False), "utf-8"
     )
 
 
