@@ -1616,7 +1616,8 @@ class Handler(BaseHTTPRequestHandler):
             if path == "/api/memory/status":
                 return self._json(200, {"ok": True, "memory": memory_snapshot(), **STORE.state()})
             if path == "/api/update/check":
-                info, _ = updater.check_update(__version__)
+                refresh = urllib.parse.parse_qs(parsed.query).get("refresh") == ["1"]
+                info, _ = updater.check_update(__version__, refresh=refresh)
                 return self._json(200, info)
             if path == "/api/update/status":
                 return self._json(200, updater.update_status(ROOT, __version__))
@@ -1738,20 +1739,20 @@ class Handler(BaseHTTPRequestHandler):
             if path in {"/api/jobs/cleanup-preview", "/api/jobs/cleanup"}:
                 return self._json(200, STORE.job_cleanup(self._body_json(128 * 1024), execute=path.endswith("/cleanup")))
             if path == "/api/update/install":
+                body = self._body_json(1024)
                 STORE.begin_update()
                 try:
-                    prepared = updater.prepare_update(ROOT, __version__)
+                    prepared = updater.prepare_update(ROOT, __version__, body.get("target_version", ""))
                     host, port = self.server.server_address[:2]
                     result = updater.launch_update(ROOT, prepared, os.getpid(), str(host), int(port))
                 except Exception as exc:
                     STORE.abort_update(exc)
                     raise
-                self._json(202, result)
                 def stop_for_update():
                     time.sleep(.6)
                     self.server.shutdown()
                 threading.Thread(target=stop_for_update, name="yue2-update-shutdown", daemon=True).start()
-                return None
+                return self._json(202, result)
             if path == "/api/assistant/config":
                 return self._json(200, assistant_data.save_config(ROOT, self._body_json(32 * 1024), CREDENTIALS))
             if path == "/api/assistant/credentials":

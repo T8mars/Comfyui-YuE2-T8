@@ -681,7 +681,7 @@ function renderHealth(data) {
 }
 
 async function refreshWorkspace() {
-  if (workspaceRefreshing) return;
+  if (workspaceRefreshing || studioUpdate.installing) return;
   workspaceRefreshing = true;
   try {
     const projectId=String(window.workbenchProjectId?.()||''),projectScope=projectId||'__global__';
@@ -691,6 +691,7 @@ async function refreshWorkspace() {
       const current=await api(`/api/jobs/${encodeURIComponent(healthData.current_job)}`).catch(()=>null);
       if(current)jobs.unshift(current);
     }
+    $('#update-status').dataset.version = healthData.version;
     renderHealth(healthData); renderTaskCenter(healthData, jobs);
     refreshHistoryProgress(jobs);
     if(String(window.workbenchProjectId?.()||'')===projectId)renderPanelResults(panelData.jobs);
@@ -1169,6 +1170,118 @@ function updateMessage(message, state = '') {
   $('#update-status').textContent = message;
 }
 
+const studioUpdate = {busy:false, offer:null, installing:false};
+async function studioCheckUpdate(manual = false) {
+  const button = $('#update-button');
+  if (studioUpdate.busy) return;
+  studioUpdate.busy = true;
+  studioUpdate.offer = null;
+  button.disabled = true;
+  button.textContent = '检查中…';
+  try {
+    const info = await api('/api/update/check' + (manual ? '?refresh=1' : ''));
+    if (info.channel !== 'studio') throw new Error('请刷新工作室页面后重试');
+    $('#update-status').dataset.version = info.current_version;
+    if (info.update_available) {
+      studioUpdate.offer = info;
+      button.textContent = '更新到 v' + info.latest_version;
+      updateMessage('当前 v' + info.current_version + ' · 发现新版', 'available');
+    } else {
+      button.textContent = '检查更新';
+      updateMessage('v' + info.current_version + ' · 已是最新版本');
+    }
+  } catch (error) {
+    button.textContent = '检查更新';
+    const version = $('#update-status').dataset.version || '';
+    const text = manual ? (error.status ? error.message : '连接失败，请稍后重试') : '检查失败，可稍后重试';
+    updateMessage((version ? 'v' + version + ' · ' : '') + text);
+  } finally {
+    studioUpdate.busy = false;
+    button.disabled = false;
+  }
+}
+
+async function studioWaitUpdate(target, transaction) {
+  const deadline = Date.now() + 180000;
+  const button = $('#update-button');
+  button.textContent = '安装中…';
+  updateMessage('正在安装并重启工作室，请保留此页面', 'installing');
+  while (Date.now() < deadline) {
+    await new Promise(resolve => setTimeout(resolve, 1100));
+    let state;
+    try { state = await api('/api/update/status', {signal:AbortSignal.timeout(4000)}); }
+    catch { continue; }
+    if (transaction && state.transaction_id !== transaction) continue;
+    if (state.state === 'error') throw new Error(state.message || '更新未完成，请查看更新日志');
+    if (state.state === 'complete' && state.target_version === target) {
+      updateMessage('已更新到 v' + target + '，正在刷新…');
+      location.reload();
+      return;
+    }
+    if (state.message) updateMessage(state.message, 'installing');
+  }
+  throw new Error('暂时无法确认升级结果。请重新打开工作室并查看当前版本。');
+}
+
+async function studioInstallUpdate(info) {
+  if (studioUpdate.busy) return;
+  const button = $('#update-button');
+  const version = info.latest_version;
+  const size = (info.size / 1048576).toFixed(1);
+  const question = '将从 GitHub 下载约 ' + size + ' MB 的工作室更新包，校验后备份程序并自动重启。\n\n项目、模型、音色和作品会保留。请先保存编辑中的内容，等待任务结束或安全暂停。';
+  if (!await uiConfirm(question, '工作室 v' + info.current_version + ' → v' + version, '确认更新')) return;
+  if (studioUpdate.busy) return;
+  studioUpdate.busy = true;
+  button.disabled = true;
+  try {
+    await window.assistantFlushDrafts?.();
+    studioUpdate.installing = true;
+    button.textContent = '更新中…';
+    updateMessage('正在下载并校验工作室更新包', 'installing');
+    let result;
+    try {
+      result = await api('/api/update/install', {method:'POST', headers:{'Content-Type':'application/json'},
+        body:JSON.stringify({target_version:version})});
+    } catch (err) {
+      if (err.status) throw err;
+      // The server may have exited just before the browser received its reply.
+      result = {accepted:true, target_version:version};
+    }
+    if (!result.accepted || result.target_version !== version) throw new Error('更新未确认，请重新检查');
+    await studioWaitUpdate(version, result.transaction_id);
+  } catch (error) {
+    studioUpdate.installing = studioUpdate.busy = false;
+    studioUpdate.offer = null;
+    button.disabled = false;
+    button.textContent = '检查更新';
+    updateMessage(error.message || '更新未完成，请重新检查');
+    refreshWorkspace();
+  }
+}
+
+async function studioInitializeUpdates() {
+  const button = $('#update-button');
+  button.onclick = () => studioUpdate.offer ? studioInstallUpdate(studioUpdate.offer) : studioCheckUpdate(true);
+  try {
+    const state = await api('/api/update/status');
+    if (studioUpdate.busy || studioUpdate.offer) return;
+    if (state.state === 'error' && state.transaction_id && Date.now() - state.updated_at * 1000 < 180000) {
+      updateMessage(state.message || '上次更新未完成，请重新检查');
+      return;
+    }
+    if (state.transaction_id && state.target_version && !['idle','complete','error'].includes(state.state)) {
+      button.disabled = studioUpdate.busy = studioUpdate.installing = true;
+      try { await studioWaitUpdate(state.target_version, state.transaction_id); }
+      catch (err) {
+        button.disabled = studioUpdate.busy = studioUpdate.installing = false;
+        button.textContent = '检查更新'; updateMessage(err.message);
+      }
+      return;
+    }
+  } catch { /* normal check below can recover */ }
+  await studioCheckUpdate();
+}
+
 bindUploadPreview('#cover-file', '#drop-zone', '#cover-preview', '#transcribe-button');
 function setCoverMode(mode) {
   const direct = mode === 'direct';
@@ -1518,8 +1631,6 @@ $('#doctor-button').onclick = async () => {
 
 
 refreshWorkspace(); loadModelSettings(); loadHistory(); loadRetention(); loadMemoryStatus();
-$('#update-status').textContent='T8 音乐工作室 · 本地版';
-$('#update-button').textContent='版本信息';
-$('#update-button').onclick=async()=>{const health=await api('/api/health');updateMessage('T8 音乐工作室 v'+health.version+' · 使用本地整合包升级');};
+studioInitializeUpdates();
 setInterval(refreshWorkspace, 1200);
 setInterval(loadMemoryStatus, 5000);

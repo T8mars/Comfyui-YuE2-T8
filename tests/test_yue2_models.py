@@ -150,9 +150,11 @@ class BackboneTests(unittest.TestCase):
 
 
     def test_studio_does_not_use_the_comfyui_release_channel(self):
-        from app.yue2_app import __version__, updater
-        with patch.object(updater, 'fetch_manifest', side_effect=AssertionError('network'), create=True):
+        from app.yue2_app import __version__, updater, studio_updates
+        with patch.object(updater, 'fetch_manifest', side_effect=AssertionError('wrong channel')), \
+                patch.object(studio_updates, 'check', return_value=({'channel': 'studio', 'update_available': False}, {})) as check:
             data, manifest = updater.check_update(__version__)
-        self.assertEqual(data['channel'], 'offline')
+        check.assert_called_once_with(__version__, refresh=False)
+        self.assertEqual(data['channel'], 'studio')
         self.assertFalse(data['update_available'])
         self.assertEqual(manifest, {})

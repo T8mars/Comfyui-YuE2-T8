@@ -36,10 +36,10 @@ def version_tuple(value: str) -> tuple[int, int, int]:
 
 def _read_url(url: str, maximum: int) -> bytes:
     request = urllib.request.Request(url, headers={"User-Agent": "YuE2-T8-Updater/1"})
-    with urllib.request.urlopen(request, timeout=30) as response:
+    with urllib.request.urlopen(request, timeout=10 if url.startswith("https://api.github.com/") else 30) as response:
         final = urllib.parse.urlsplit(response.geturl())
         if final.scheme != "https" or not (
-            final.hostname == "github.com" or (final.hostname or "").endswith(".githubusercontent.com")
+            final.hostname in {"github.com", "api.github.com"} or (final.hostname or "").endswith(".githubusercontent.com")
         ):
             raise ValueError("更新下载被重定向到了不受信任的地址")
         declared = response.headers.get("Content-Length")
@@ -91,11 +91,10 @@ def public_update(manifest: dict, current_version: str) -> dict:
     }
 
 
-def check_update(current_version: str) -> tuple[dict, dict]:
-    if current_version in {"2.0.0","2.0.1","2.0.2","2.0.3","2.0.4","2.0.5","2.0.6","2.0.7","2.0.8","2.0.9","2.0.10","2.1.0","2.1.1","2.2.0","2.2.1","2.3.0"}:
-        # The standalone studio is distributed separately from the node releases.
-        return {"current_version":current_version, "latest_version":current_version,
-                "update_available":False, "channel":"offline"}, {}
+def check_update(current_version: str, *, refresh: bool = False) -> tuple[dict, dict]:
+    if version_tuple(current_version)[0] >= 2:
+        from . import studio_updates
+        return studio_updates.check(current_version, refresh=refresh)
     manifest = fetch_manifest()
     return public_update(manifest, current_version), manifest
 
@@ -132,7 +131,10 @@ def _source_version(source: Path) -> str:
     return str(package_version)
 
 
-def prepare_update(root: Path, current_version: str) -> dict:
+def prepare_update(root: Path, current_version: str, expected: str = "") -> dict:
+    if version_tuple(current_version)[0] >= 2:
+        from . import studio_updates
+        return studio_updates.prepare(root, current_version, expected)
     info, manifest = check_update(current_version)
     if not info["update_available"]:
         raise ValueError("当前已经是最新版本")
@@ -167,7 +169,15 @@ def prepare_update(root: Path, current_version: str) -> dict:
 
 def launch_update(root: Path, prepared: dict, pid: int, host: str, port: int) -> dict:
     source = Path(prepared["source"]).resolve()
-    helper = source / "scripts" / "apply_update.py"
+    studio = prepared.get("channel") == "studio"
+    helper = source / "scripts" / ("studio_upgrade.py" if studio else "apply_update.py")
+    if not helper.is_file():
+        raise ValueError("更新包缺少升级工具")
+    if studio:
+        if source.parent.parent != root.resolve() / "cache" / "updates" or source.name != "T8MusicStudio-Update":
+            raise ValueError("工作室更新暂存目录无效")
+        if host not in {"localhost", "127.0.0.1"} or not 1024 <= port <= 65535:
+            raise ValueError("工作室更新只支持本地服务端口")
     python = root.resolve() / "runtime" / "python.exe"
     if not python.is_file():
         python = Path(sys.executable)
@@ -182,6 +192,10 @@ def launch_update(root: Path, prepared: dict, pid: int, host: str, port: int) ->
     command = [str(python), "-X", "utf8", str(helper), "--target", str(root.resolve()),
                "--source", str(source), "--manifest", str(prepared["manifest"]),
                "--pid", str(pid), "--host", host, "--port", str(port)]
+    if studio:
+        command = [str(python), "-I", "-B", "-X", "utf8", str(helper), str(root.resolve()),
+                   "--online", "--pid", str(pid), "--port", str(port), "--current", prepared["current_version"],
+                   "--target-version", prepared["latest_version"], "--transaction", transaction_id]
     creationflags = 0
     if os.name == "nt":
         creationflags = (getattr(subprocess, "DETACHED_PROCESS", 0)
@@ -190,6 +204,10 @@ def launch_update(root: Path, prepared: dict, pid: int, host: str, port: int) ->
     with (root / "logs/update.stdout.log").open("ab") as stdout, (root / "logs/update.stderr.log").open("ab") as stderr:
         process = subprocess.Popen(command, cwd=root, stdin=subprocess.DEVNULL, stdout=stdout, stderr=stderr,
                                    creationflags=creationflags, close_fds=True)
+    if studio:
+        # The helper owns the status file after launch. Never overwrite a later state.
+        return {"accepted": True, "updater_pid": process.pid, "target_version": prepared["latest_version"],
+                "transaction_id": transaction_id}
     # Merge the helper pid into whichever active state the helper may already
     # have written, avoiding a launch race that could move the state backwards.
     try:
@@ -220,7 +238,7 @@ def _pid_running(pid: object) -> bool:
         return False
     if os.name == "nt":
         import ctypes
-        process = ctypes.windll.kernel32.OpenProcess(0x00100000, False, pid)
+        process = ctypes.windll.kernel32.OpenProcess(0x1000, False, pid)
         if not process:
             return False
         try:
