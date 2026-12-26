@@ -73,8 +73,8 @@ def audio_value(path: str):
     import soundfile as sf
     import torch
     data, rate = sf.read(path, dtype="float32", always_2d=True)
-    if not np.isfinite(data).all():
-        raise ValueError("YuE2 音频包含非有限值")
+    if data.size == 0 or not np.isfinite(data).all():
+        raise ValueError("YuE2 输出音频为空或包含非有限值")
     return {"waveform": torch.from_numpy(data.T.copy()).unsqueeze(0), "sample_rate": int(rate)}
 
 
@@ -88,17 +88,21 @@ def first_audio(status: dict):
 def save_comfy_audio(audio: dict, prefix: str) -> Path:
     import numpy as np
     import soundfile as sf
-    root = client.find_root()
-    uploads = root / "uploads"
-    uploads.mkdir(parents=True, exist_ok=True)
     batch = audio["waveform"]
+    if batch.ndim not in (2, 3):
+        raise ValueError("YuE2 需要 AUDIO 波形，形状为 [批次, 声道, 采样点]")
     if int(batch.shape[0]) != 1:
         raise ValueError("YuE2 一次只接受一条 AUDIO；请先拆分批次")
+    rate = int(audio["sample_rate"])
+    if rate <= 0:
+        raise ValueError("输入 AUDIO 采样率必须大于 0")
     waveform = batch[0].detach().float().cpu().numpy().T
-    if not np.isfinite(waveform).all() or waveform.size == 0:
+    if waveform.size == 0 or not np.isfinite(waveform).all():
         raise ValueError("输入 AUDIO 为空或包含无效采样")
+    uploads = client.find_root() / "uploads"
+    uploads.mkdir(parents=True, exist_ok=True)
     path = uploads / f"{prefix}-{time.strftime('%Y%m%d-%H%M%S')}-{uuid.uuid4().hex[:8]}.wav"
-    sf.write(path, waveform, int(audio["sample_rate"]), subtype="FLOAT")
+    sf.write(path, waveform, rate, subtype="FLOAT")
     return path
 
 
@@ -243,21 +247,12 @@ class YuE2Transcribe:
     CATEGORY = CATEGORY
 
     def transcribe(self, model, audio, melody_only, render_score):
-        import soundfile as sf
         ready = client.ensure_service()["ready"]
         if not ready.get("capabilities", {}).get("transcription"):
             raise RuntimeError("YuE2 转谱环境未就绪：请安装转谱运行时、模型和 FFmpeg")
         if render_score != "none" and not ready.get("capabilities", {}).get("score_renderer"):
             raise RuntimeError("YuE2 乐谱渲染器未安装；请重新运行安装脚本且不要使用 -SkipRenderer")
-        root = client.find_root()
-        uploads = root / "uploads"
-        uploads.mkdir(parents=True, exist_ok=True)
-        path = uploads / f"comfy-{time.strftime('%Y%m%d-%H%M%S')}-{uuid.uuid4().hex[:8]}.wav"
-        batch = audio["waveform"]
-        if int(batch.shape[0]) != 1:
-            raise ValueError("YuE2 音频转谱一次只接受一条 AUDIO；请先拆分批次")
-        waveform = batch[0].detach().float().cpu().numpy().T
-        sf.write(path, waveform, int(audio["sample_rate"]), subtype="FLOAT")
+        path = save_comfy_audio(audio, "comfy")
         payload = {"source_path": str(path), "melody_only": bool(melody_only), "dtype": "bf16",
                    "preset": "default", "render_score": False if render_score == "none" else render_score}
         status = client.run("transcribe", payload)

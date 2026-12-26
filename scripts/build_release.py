@@ -58,7 +58,8 @@ def build(output):
             assert not any(part.lower() == "roadmap.md" for part in path.parts), name
             assert not any(lower_name == protected or (protected.endswith("/") and lower_name.startswith(protected)) for protected in preserve), name
             assert not lower_name.endswith((".pyc", ".safetensors", ".pth", ".pt", ".bin", ".gguf", ".onnx", ".ckpt")), name
-        for required in ("nodes.py", "client.py", "app/yue2_app/workflow_worker.py", "vendor/yue2/nar.py",
+        for required in ("nodes.py", "client.py", "prestartup_script.py", "comfyui_nodes/prestartup_script.py",
+                         "scripts/install_comfyui.ps1", "app/yue2_app/workflow_worker.py", "vendor/yue2/nar.py",
                          "vendor/yue2/pipeline.py", "vendor/seed-vc/inference.py", "app/web/app.js",
                          "requirements-unified.lock.txt", "scripts/setup_unified.ps1",
                          "scripts/install_unified_runtime.py", "scripts/apply_unified_update.ps1",

@@ -6,10 +6,14 @@ $ComfyUIPath = (Resolve-Path -LiteralPath $ComfyUIPath).Path
 $CustomNodes = Join-Path $ComfyUIPath 'custom_nodes'
 if (-not (Test-Path -LiteralPath $CustomNodes -PathType Container)) { throw "Invalid ComfyUI directory: $ComfyUIPath" }
 $Destination = Join-Path $CustomNodes 'ComfyUI-YuE2'
-New-Item -ItemType Directory -Force $Destination | Out-Null
 $NodeSource = Join-Path $KitRoot 'comfyui_nodes'
 if (-not (Test-Path -LiteralPath $NodeSource -PathType Container)) { $NodeSource = $KitRoot }
-foreach ($Name in @('__init__.py', 'client.py', 'nodes.py')) {
+$NodeFiles = @('__init__.py', 'client.py', 'nodes.py', 'prestartup_script.py')
+foreach ($Name in $NodeFiles) {
+    if (-not (Test-Path -LiteralPath (Join-Path $NodeSource $Name) -PathType Leaf)) { throw "Missing YuE2 file: $Name" }
+}
+New-Item -ItemType Directory -Force $Destination | Out-Null
+foreach ($Name in $NodeFiles) {
     Copy-Item -LiteralPath (Join-Path $NodeSource $Name) -Destination (Join-Path $Destination $Name) -Force
 }
 $Utf8 = New-Object System.Text.UTF8Encoding($false)
