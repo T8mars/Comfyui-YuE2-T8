@@ -15,6 +15,7 @@ classifiers = [
 Repository = "https://github.com/T8mars/Comfyui-YuE2-T8"
 Documentation = "https://github.com/T8mars/Comfyui-YuE2-T8#readme"
 "Model Weights" = "https://huggingface.co/t8star/YuE2-Comfy"
+"YuE2 4.6B v2" = "https://huggingface.co/t8star/YuE2-RS-FTW-4.6B_v2-Comfy"
 Issues = "https://github.com/T8mars/Comfyui-YuE2-T8/issues"
 
 [tool.comfy]

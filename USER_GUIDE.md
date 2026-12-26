@@ -27,7 +27,8 @@
 
 ## 模型位置
 
-模型仓库：https://huggingface.co/t8star/YuE2-Comfy
+- [YuE2 4.6B v2 BF16](https://huggingface.co/t8star/YuE2-RS-FTW-4.6B_v2-Comfy/tree/main) 下载后放入 `YuE2-RS-FTW-4.6B_v2` 文件夹，与 `YuE2-Vae` 并列。本地目录名不带 `-Comfy` 后缀。
+- [YuE2 3B、VAE 与配套模型](https://huggingface.co/t8star/YuE2-Comfy)
 
 默认使用整合包根目录下的 `models`。需要把模型放到其他硬盘时，可以启动工作室后展开页面里的“模型位置与安装说明”，填写绝对路径并点“保存并检查”；也可以先双击 `设置模型路径.bat`。WebUI、ComfyUI 节点、模型自检和修复安装都会读取同一个 `settings.json`。
 
