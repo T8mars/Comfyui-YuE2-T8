@@ -24,7 +24,23 @@ class LinuxRuntime(unittest.TestCase):
             with self.assertRaisesRegex(RuntimeError, "YUE2_SERVICE") as error:
                 client.ensure_service()
             self.assertNotIn(".bat", str(error.exception))
+            self.assertIn("requirements-generation.txt", str(error.exception))
             spawn.assert_not_called()
+
+    def test_failed_linux_start_suggests_preflight_and_keeps_log_location(self):
+        with tempfile.TemporaryDirectory() as name:
+            root = Path(name)
+            python = root / "runtime/bin/python"
+            python.parent.mkdir(parents=True)
+            python.write_bytes(b"test")
+            python.chmod(0o755)
+            with patch.object(client, "LINUX", True), patch.object(client, "SERVICE_CONFIGURED", False), \
+                    patch.object(client, "find_root", return_value=root), patch.object(client, "request", side_effect=OSError), \
+                    patch.object(client.subprocess, "Popen") as spawn:
+                spawn.return_value.poll.return_value = 1
+                with self.assertRaisesRegex(RuntimeError, "service.stderr.log") as error:
+                    client.ensure_service()
+            self.assertIn("runtime/bin/python -m app.yue2_app.check_generation", str(error.exception))
 
     def test_client_and_cover_use_same_runtime(self):
         with tempfile.TemporaryDirectory() as name, patch.object(config, "LINUX", True), \
