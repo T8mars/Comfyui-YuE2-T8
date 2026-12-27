@@ -39,24 +39,20 @@ Get-FileHash .\Yue2-T8-Onekey-v1.5.4-Windows-NVIDIA.rar -Algorithm SHA256
 
 ## 中文说明
 
-### 纯器乐生成（主分支）
+### 1.7.3 · RS-TW、VAE-RS x3 与纯器乐作谱
+
+[下载节点代码](https://github.com/T8mars/Comfyui-YuE2-T8/releases/download/v1.7.3/Comfyui-YuE2-T8-v1.7.3-code.zip) · [模型放置路径](#模型放置路径)
+
+请同步更新 ComfyUI 中实际加载的节点与配套 YuE2 服务，更新后重启两者。旧工作流沿用原版 3B 和标准解码器，无需重新下载权重。
+
+- **底模**　在模型加载节点的 `yue2_model` 选择 `YuE2-3B-RS-TW-2.0x0.75`。该模型仅用于生成，不能直接复用原版 3B 的计划或风格 LoRA。
+- **解码器**　在 `vae_decoder` 选择 `rs_x3_v1` 或 `rs_x3_v2`。请保留原版 VAE，另行下载可选权重。x3 使用 FP32 解码，显存占用和耗时可能增加。
+
+#### 纯器乐生成
 
 在 **YuE2 生成歌曲** 或 **YuE2 生成乐谱计划** 节点打开 `instrumental`，也可以在本仓库配套页面的歌词框下勾选 **纯器乐**。建议选 `full` 或 `melody`，让模型自动作谱，并在曲风中写清主奏乐器。旧工作流默认关闭此项。
 
 开启后会忽略歌词。对于新生成且能校验的双声部 ABC，系统将人声主旋律移到器乐声部，保留节拍和和弦位置。同一小节里有两条旋律时，器乐声部优先演奏主旋律。直接生成（`off`）只使用文字条件。手写或导入的 ABC、已有计划、断点和无法安全转换的乐谱保持原样。模型仍可能产生人声，可在成品中单独试听伴奏。
-
-### 1.7.2 · 分轨与生成耗时
-
-更新时请同步更新 ComfyUI 节点和 YuE2 服务，并重启两者。保留原有模型、运行环境与个人数据。下列结果卡功能位于本仓库配套的本地工作台。
-
-- 生成结果下方展开 **本次生成耗时**，可查看实际加载方式及规划、AR、NAR、VAE 的耗时。“未触发截断”只表示未达到长度上限，仍需试听确认歌词完整性。
-- 从助手草稿进入旋律重制时，纯器乐设置会正确传给模型。重新填写歌词即可切回演唱。
-
-#### 提取伴奏与人声
-
-在本仓库的歌曲生成或乐谱生成结果中，对需要的版本点 **提取伴奏与人声**。确认后单独运行 Demucs，试听或下载伴奏和人声 WAV。原曲保留在历史中，无需参考声音或换声模型。分轨需要模型库内的 Demucs、`VOICE_MODEL_MANIFEST.json` 与 FFmpeg，无可用 GPU 时分轨可用 CPU 运行。相同音频、模型及处理方式可复用缓存。
-
-分轨是可选的后处理，可能残留人声，也可能损失乐器或混响。建议先对照原曲试听。
 
 #### Linux 歌曲生成（实验性）
 
@@ -82,6 +78,19 @@ runtime/bin/python -m app.yue2_app.service
 模型检查会读取所选底模和原版 VAE 全部权重核验 SHA-256，并测试中文分词。服务启动后在本机查看 [健康状态](http://127.0.0.1:8189/api/health) 中的 `ready.core_python` 和 `ready.capabilities.generation`。可由节点自动启动服务，另配同版本服务时给 ComfyUI 设置 `YUE2_SERVICE`。请保持回环监听，云端可通过私有隧道访问。
 
 此清单不安装转谱、换声、训练和本地 LLM 依赖。FFmpeg 可从系统 PATH 读取。依赖检查通过后，仍需在目标 GPU 上实测生成。Linux 支持进度见 [#5](https://github.com/T8mars/Comfyui-YuE2-T8/issues/5)，Windows ROCm 见 [#1](https://github.com/T8mars/Comfyui-YuE2-T8/issues/1)。
+
+### 1.7.2 · 分轨与生成耗时
+
+下列结果卡功能位于本仓库配套的本地工作台。
+
+- 生成结果下方展开 **本次生成耗时**，可查看实际加载方式及规划、AR、NAR、VAE 的耗时。“未触发截断”只表示未达到长度上限，仍需试听确认歌词完整性。
+- 从助手草稿进入旋律重制时，纯器乐设置会正确传给模型。重新填写歌词即可切回演唱。
+
+#### 提取伴奏与人声
+
+在本仓库的歌曲生成或乐谱生成结果中，对需要的版本点 **提取伴奏与人声**。确认后单独运行 Demucs，试听或下载伴奏和人声 WAV。原曲保留在历史中，无需参考声音或换声模型。分轨需要模型库内的 Demucs、`VOICE_MODEL_MANIFEST.json` 与 FFmpeg，无可用 GPU 时分轨可用 CPU 运行。相同音频、模型及处理方式可复用缓存。
+
+分轨是可选的后处理，可能残留人声，也可能损失乐器或混响。建议先对照原曲试听。
 
 ### 1.7.1 · ComfyUI 音频兼容性
 
@@ -516,21 +525,29 @@ GitHub 的 `*-code.zip` 是自动更新用代码包，不含模型和 Python；�
 
 ## English
 
-### Instrumental generation on main
+### 1.7.3 · RS-TW, VAE-RS x3 and instrumental scores
+
+[Download the node code](https://github.com/T8mars/Comfyui-YuE2-T8/releases/download/v1.7.3/Comfyui-YuE2-T8-v1.7.3-code.zip). Update the installed ComfyUI node and the matching YuE2 service together, then restart both. Existing workflows keep the original 3B and standard decoder.
+
+- **Backbone**. Set `yue2_model` to `YuE2-3B-RS-TW-2.0x0.75` for generation. Keep plans and style LoRAs from the original 3B with their original backbone.
+- **Decoder**. Keep the original VAE installed. Download the optional weights separately and select `rs_x3_v1` or `rs_x3_v2` in `vae_decoder`. The x3 decoders use FP32 and may need more VRAM and time.
+
+#### Instrumental generation
 
 Turn on `instrumental` in **YuE2 生成歌曲** or **YuE2 生成乐谱计划**, or check **纯器乐** under the lyrics in the WebUI. Leave ABC empty and use `full` or `melody` to plan a score. Name the lead instrument in the style prompt. Existing workflows keep the switch off.
 
 Lyrics are ignored when enabled. For newly planned, structurally valid two-voice ABC, the instrumental part takes the lead melody, keeping the beat grid and chord positions. The lead takes priority in bars with competing notes. Direct generation (`off`) uses text conditioning only. Supplied scores, saved plans, resumed checkpoints and scores that fail validation stay unchanged. Vocal sounds can still occur.
 
-### 1.7.2 · Stem export and generation timing
+#### Linux song generation (experimental)
 
-Update the ComfyUI node and its YuE2 service together, then restart both. Keep existing models, runtime and user data.
+In the node directory create a dedicated environment with `python3.12 -m venv runtime`. Use `runtime/bin/python` for every step. Install PyTorch for your GPU first, then run `runtime/bin/python -m pip install -r requirements-generation.txt` and `runtime/bin/python -m pip check`. Keep an existing compatible CUDA or HIP build. The Windows lock includes platform-specific wheels.
+
+For an offline check, run `runtime/bin/python -m app.yue2_app.check_generation` to check imports, stereo FLAC I/O and BF16 on the GPU. Add `--imports-only` for a CPU check or `--model YuE2-3B` to also verify the chosen backbone, original VAE and tokenizer. The original 3B needs its `MODEL_MANIFEST.json` in the model directory. Start the loopback service with `runtime/bin/python -m app.yue2_app.service`. Training, transcription and voice conversion require extra dependencies. Testing on the target GPU is still needed.
+
+### 1.7.2 · Stem export and generation timing
 
 - In the accompanying WebUI, choose **提取伴奏与人声** on a completed take to preview and download separate accompaniment and vocal WAV files. The original mix stays in history. Separation requires Demucs, `VOICE_MODEL_MANIFEST.json` and FFmpeg. It can run on CPU when no GPU is available. Vocal bleed and lost ambience are possible.
 - Melody remakes now preserve the instrumental setting from assistant drafts. Expand **本次生成耗时** to see the loading mode and time spent on planning, AR, NAR and VAE. A take can omit lyrics even without reaching a length limit.
-- **Linux song generation (experimental)**. In the node directory create a dedicated environment with `python3.12 -m venv runtime`. Use `runtime/bin/python` for every step. Install PyTorch for your GPU first, then run `runtime/bin/python -m pip install -r requirements-generation.txt` and `runtime/bin/python -m pip check`. Keep an existing compatible CUDA or HIP build. The Windows lock includes platform-specific wheels.
-- **Offline preflight**. Run `runtime/bin/python -m app.yue2_app.check_generation` to check imports, stereo FLAC I/O and BF16 on the GPU. Add `--imports-only` for a CPU check or `--model YuE2-3B` to also verify the chosen backbone, original VAE and tokenizer. The original 3B needs its `MODEL_MANIFEST.json` in the model directory. Start the loopback service with `runtime/bin/python -m app.yue2_app.service`. Training, transcription and voice conversion require extra dependencies. Testing on the target GPU is still needed.
-
 ### 1.7.1 · Audio compatibility in ComfyUI
 
 **Restart ComfyUI completely after updating.** If you installed a separate copy from a portable bundle, update the YuE2 node that ComfyUI actually loads. Keep `prestartup_script.py` beside `nodes.py`.
