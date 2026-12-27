@@ -58,11 +58,30 @@ Get-FileHash .\Yue2-T8-Onekey-v1.5.4-Windows-NVIDIA.rar -Algorithm SHA256
 
 分轨是可选的后处理，可能残留人声，也可能损失乐器或混响。建议先对照原曲试听。
 
-#### Linux 启动（实验性）
+#### Linux 歌曲生成（实验性）
 
-在节点根目录准备独立的 Python 3.12 环境 `runtime/bin/python`（可用 `python3.12 -m venv runtime` 创建），并在该环境安装与主机匹配的 Linux 依赖。Windows 锁文件含平台专用 wheel，不能直接用于 Linux。FFmpeg 可放在系统 PATH 中。节点、服务与翻唱子任务共用此解释器，支持 venv 的符号链接。
+适用于仙宫等提供本地 GPU 的 Linux 环境。以下步骤只安装 YuE2 歌曲与乐谱生成所需的依赖，**在节点根目录执行**。保留 ComfyUI 自己的 Python。已有可用的 `runtime/bin/python` 时跳过创建步骤，已有匹配 GPU 的 PyTorch 时跳过安装 PyTorch 的命令。
 
-已有配置好的环境时，可在节点根目录用该环境的 `runtime/bin/python -m app.yue2_app.service` 启动服务，检查 `http://127.0.0.1:8189/api/health` 中的 `ready.core_python` 和 `ready.capabilities.generation`。使用独立同版本服务时可给 ComfyUI 设置 `YUE2_SERVICE`。服务只监听本机回环地址。Linux 整合包、云端 GPU 推理与训练尚未完成验收，进度见 [#5](https://github.com/T8mars/Comfyui-YuE2-T8/issues/5)。
+```bash
+python3.12 -m venv runtime
+runtime/bin/python -m pip install torch==2.10.0 --index-url https://download.pytorch.org/whl/cu128
+runtime/bin/python -m pip install -r requirements-generation.txt
+runtime/bin/python -m pip check
+runtime/bin/python -m app.yue2_app.check_generation
+```
+
+- 上面以 NVIDIA CUDA 12.8 对应的 PyTorch 为例。请按驱动和硬件选择构建版本。AMD 用户请保留适配的 HIP 环境，跳过 CUDA 安装命令。Windows 完整锁文件含平台专用 wheel，不能直接用于 Linux。
+- 自检会显示实际解释器、PyTorch 和设备，验证生成组件、双声道 FLAC 读写与 BF16 运算。仅检查依赖时加 `--imports-only`，无需 GPU 或模型。自检不会下载模型或启动服务。
+- 以原版为例，将 `YuE2-3B/`、`YuE2-Vae/` 和原版 `MODEL_MANIFEST.json` 放到节点的 `models/` 或配置的模型库。使用其他底模时，把下方命令中的 `YuE2-3B` 换成对应的底模目录名。
+
+```bash
+runtime/bin/python -m app.yue2_app.check_generation --model YuE2-3B
+runtime/bin/python -m app.yue2_app.service
+```
+
+模型检查会读取所选底模和原版 VAE 全部权重核验 SHA-256，并测试中文分词。服务启动后在本机查看 [健康状态](http://127.0.0.1:8189/api/health) 中的 `ready.core_python` 和 `ready.capabilities.generation`。可由节点自动启动服务，另配同版本服务时给 ComfyUI 设置 `YUE2_SERVICE`。请保持回环监听，云端可通过私有隧道访问。
+
+此清单不安装转谱、换声、训练和本地 LLM 依赖。FFmpeg 可从系统 PATH 读取。依赖检查通过后，仍需在目标 GPU 上实测生成。Linux 支持进度见 [#5](https://github.com/T8mars/Comfyui-YuE2-T8/issues/5)，Windows ROCm 见 [#1](https://github.com/T8mars/Comfyui-YuE2-T8/issues/1)。
 
 ### 1.7.1 · ComfyUI 音频兼容性
 
@@ -509,7 +528,8 @@ Update the ComfyUI node and its YuE2 service together, then restart both. Keep e
 
 - In the accompanying WebUI, choose **提取伴奏与人声** on a completed take to preview and download separate accompaniment and vocal WAV files. The original mix stays in history. Separation requires Demucs, `VOICE_MODEL_MANIFEST.json` and FFmpeg. It can run on CPU when no GPU is available. Vocal bleed and lost ambience are possible.
 - Melody remakes now preserve the instrumental setting from assistant drafts. Expand **本次生成耗时** to see the loading mode and time spent on planning, AR, NAR and VAE. A take can omit lyrics even without reaching a length limit.
-- **Experimental Linux startup** uses the dedicated `runtime/bin/python` environment and supports FFmpeg on PATH. Install Linux-compatible dependencies for Python 3.12. The Windows lock file includes platform-specific wheels. Linux GPU generation and training still need hardware validation.
+- **Linux song generation (experimental)**. In the node directory create a dedicated environment with `python3.12 -m venv runtime`. Use `runtime/bin/python` for every step. Install PyTorch for your GPU first, then run `runtime/bin/python -m pip install -r requirements-generation.txt` and `runtime/bin/python -m pip check`. Keep an existing compatible CUDA or HIP build. The Windows lock includes platform-specific wheels.
+- **Offline preflight**. Run `runtime/bin/python -m app.yue2_app.check_generation` to check imports, stereo FLAC I/O and BF16 on the GPU. Add `--imports-only` for a CPU check or `--model YuE2-3B` to also verify the chosen backbone, original VAE and tokenizer. The original 3B needs its `MODEL_MANIFEST.json` in the model directory. Start the loopback service with `runtime/bin/python -m app.yue2_app.service`. Training, transcription and voice conversion require extra dependencies. Testing on the target GPU is still needed.
 
 ### 1.7.1 · Audio compatibility in ComfyUI
 

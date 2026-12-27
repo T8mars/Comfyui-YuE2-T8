@@ -78,8 +78,9 @@ def ensure_service(timeout=30):
     # Keep the venv path intact. Resolving bin/python may select the system interpreter.
     python = root / "runtime" / ("bin/python" if LINUX else "python.exe")
     if LINUX and not (python.is_file() and os.access(python, os.X_OK)):
-        raise RuntimeError(f"找不到可执行的 Linux YuE2 运行时 {python}。请在节点目录的 runtime 下准备专用 "
-                           "Python 3.12 虚拟环境和 Linux 依赖，或用 YUE2_SERVICE 连接已启动的同版本服务。")
+        raise RuntimeError(f"找不到可执行的 Linux YuE2 运行时 {python}。请按 README 的 Linux 歌曲生成步骤"
+                           "创建专用 Python 3.12 环境，安装适配 GPU 的 PyTorch 和 requirements-generation.txt，"
+                           "或用 YUE2_SERVICE 连接已启动的同版本服务。")
     if not python.is_file():
         raise RuntimeError(f"YuE2 运行时未安装，请运行 {root / '安装运行环境.bat'}")
     environment = os.environ.copy()
@@ -98,7 +99,8 @@ def ensure_service(timeout=30):
             health = request("/api/health", timeout=2)
         except Exception:
             if process.poll() is not None:
-                raise RuntimeError(f"YuE2 服务启动后退出，请检查 {logs / 'service.stderr.log'}") from None
+                hint = "。可在节点根目录运行 runtime/bin/python -m app.yue2_app.check_generation" if LINUX else ""
+                raise RuntimeError(f"YuE2 服务启动后退出，请检查 {logs / 'service.stderr.log'}{hint}") from None
             time.sleep(0.4)
             continue
         return validate_health(health)
