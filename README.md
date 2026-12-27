@@ -39,6 +39,12 @@ Get-FileHash .\Yue2-T8-Onekey-v1.5.4-Windows-NVIDIA.rar -Algorithm SHA256
 
 ## 中文说明
 
+### 纯器乐生成（主分支）
+
+在 **YuE2 生成歌曲** 或 **YuE2 生成乐谱计划** 节点打开 `instrumental`，也可以在本仓库配套页面的歌词框下勾选 **纯器乐**。建议选 `full` 或 `melody`，让模型自动作谱，并在曲风中写清主奏乐器。旧工作流默认关闭此项。
+
+开启后会忽略歌词。对于新生成且能校验的双声部 ABC，系统将人声主旋律移到器乐声部，保留节拍和和弦位置。同一小节里有两条旋律时，器乐声部优先演奏主旋律。直接生成（`off`）只使用文字条件。手写或导入的 ABC、已有计划、断点和无法安全转换的乐谱保持原样。模型仍可能产生人声，可在成品中单独试听伴奏。
+
 ### 1.7.2 · 分轨与生成耗时
 
 更新时请同步更新 ComfyUI 节点和 YuE2 服务，并重启两者。保留原有模型、运行环境与个人数据。下列结果卡功能位于本仓库配套的本地工作台。
@@ -50,7 +56,7 @@ Get-FileHash .\Yue2-T8-Onekey-v1.5.4-Windows-NVIDIA.rar -Algorithm SHA256
 
 在本仓库的歌曲生成或乐谱生成结果中，对需要的版本点 **提取伴奏与人声**。确认后单独运行 Demucs，试听或下载伴奏和人声 WAV。原曲保留在历史中，无需参考声音或换声模型。分轨需要模型库内的 Demucs、`VOICE_MODEL_MANIFEST.json` 与 FFmpeg，无可用 GPU 时分轨可用 CPU 运行。相同音频、模型及处理方式可复用缓存。
 
-“纯器乐”控制生成提示。分轨是可选的后处理，可能残留人声，也可能损失乐器或混响。建议先对照原曲试听。
+分轨是可选的后处理，可能残留人声，也可能损失乐器或混响。建议先对照原曲试听。
 
 #### Linux 启动（实验性）
 
@@ -490,6 +496,12 @@ GitHub 的 `*-code.zip` 是自动更新用代码包，不含模型和 Python；�
 | YuE2 卸载/取消 | 查询或取消当前隔离 worker |
 
 ## English
+
+### Instrumental generation on main
+
+Turn on `instrumental` in **YuE2 生成歌曲** or **YuE2 生成乐谱计划**, or check **纯器乐** under the lyrics in the WebUI. Leave ABC empty and use `full` or `melody` to plan a score. Name the lead instrument in the style prompt. Existing workflows keep the switch off.
+
+Lyrics are ignored when enabled. For newly planned, structurally valid two-voice ABC, the instrumental part takes the lead melody, keeping the beat grid and chord positions. The lead takes priority in bars with competing notes. Direct generation (`off`) uses text conditioning only. Supplied scores, saved plans, resumed checkpoints and scores that fail validation stay unchanged. Vocal sounds can still occur.
 
 ### 1.7.2 · Stem export and generation timing
 

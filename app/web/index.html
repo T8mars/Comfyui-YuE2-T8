@@ -212,7 +212,7 @@
 就让这首歌飞过长空
 所有没说完的话
 都留在这一秒的风中</textarea></label>
-        <p class="meta wide">勾选“纯器乐”后将忽略歌词并向模型明确要求无演唱；这是生成提示，仍可能出现类似人声的声音。</p>
+        <p class="meta wide">纯器乐会忽略歌词，自动作谱时尽量把主旋律交给乐器。导入的 ABC 保持原样，成品仍可能出现人声。</p>
         <label>规划模式<select name="cot"><option value="full">旋律 + 和弦</option><option value="melody">仅旋律</option><option value="off">直接生成</option></select></label>
         <label>随机种子<input name="seed" type="number" min="0" max="9007199254740991" step="1" value="831001"></label>
         <label>文本引导 CFG<input name="cfg_scale" type="number" min="0" max="20" step="0.01" value="1.0"></label>
@@ -248,7 +248,7 @@ For every dream we had before
 [Chorus]
 Come home across the midnight blue
 This melody still waits for you</textarea></label>
-        <p class="meta wide">勾选“纯器乐”后将忽略歌词并向模型明确要求无演唱；这是生成提示，仍可能出现类似人声的声音。</p>
+        <p class="meta wide">纯器乐会忽略歌词，自动作谱时尽量把主旋律交给乐器。导入的 ABC 保持原样，成品仍可能出现人声。</p>
         <label>规划模式<select name="cot"><option value="full">旋律 + 和弦</option><option value="melody">仅旋律</option></select></label>
         <label>随机种子<input name="seed" type="number" min="0" max="9007199254740991" step="1" value="831001"></label>
         <label>显存预算 GiB<input name="memory_budget_gib" data-generation-memory type="number" step="any" min="2" required value="23.5"></label>

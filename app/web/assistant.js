@@ -181,7 +181,7 @@ function addInstrumentalControl(panel) {
   const form = $(`#${panel}-form`), label = document.createElement('label');
   label.className = 'check wide';
   label.innerHTML = '<input name="instrumental" type="checkbox">纯器乐（允许歌词为空）';
-  form.append(label);
+  form.elements.lyrics.closest('label').after(label);
 }
 function showAssistantResult(result) {
   assistant.resultEdited = false;

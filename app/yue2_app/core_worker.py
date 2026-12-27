@@ -20,7 +20,7 @@ from .artifacts import (
     verify_hash_manifest,
     write_artifact_manifest,
 )
-from . import yue2_models
+from . import instrumental, yue2_models
 from .config import model_paths, upstream_path
 from .io import atomic_json, within
 from .vae_decoders import STANDARD, resolve as resolve_vae_decoder
@@ -211,8 +211,7 @@ def generation_kwargs(request: dict, seed: int | None = None) -> dict:
         "cot": request.get("cot", "full"),
         "seed": int(request.get("seed", 831001) if seed is None else seed),
     }
-    instrumental = request.get("instrumental")
-    if instrumental is True or (isinstance(instrumental, str) and instrumental.strip().lower() in {"on", "true", "1"}):
+    if instrumental.requested(request.get("instrumental")):
         result["style"] = instrumental_style(result["style"])
         result["lyrics"] = "[instrumental]"
     if request.get("abc"):
@@ -269,6 +268,7 @@ def generate_one(pipe, ctx: JobContext, request: dict, destination: Path, seed: 
     else:
         plan = pipe.plan(request=song_request, abc_sampling=kwargs.get("abc_sampling"),
                          cancelled=ctx.cancelled, on_token=ctx.token)
+        instrumental.prepare_plan(pipe, plan, request)
     plan.backbone = plan_identity(pipe.weights)
     if not (checkpoint / "plan" / "plan_manifest.json").is_file():
         atomic_stage(checkpoint / "plan", lambda temporary: plan.save(temporary))
@@ -433,6 +433,7 @@ def run_plan(root: Path, ctx: JobContext, request: dict) -> dict:
         kwargs.pop("semantic_sampling", None)
         ctx.update("planning", tokens=0)
         plan = pipe.plan(**kwargs, cancelled=ctx.cancelled, on_token=ctx.token)
+        instrumental.prepare_plan(pipe, plan, request)
         ctx.check_cancelled()
         plan.backbone = plan_identity(pipe.weights)
         plan.save(destination)
