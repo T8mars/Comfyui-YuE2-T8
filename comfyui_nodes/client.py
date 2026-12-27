@@ -12,7 +12,7 @@ from pathlib import Path
 LINUX = sys.platform.startswith("linux")
 SERVICE_CONFIGURED = bool(os.environ.get("YUE2_SERVICE"))
 SERVICE = os.environ.get("YUE2_SERVICE", "http://127.0.0.1:8189").rstrip("/")
-__version__ = "1.7.2"
+__version__ = "1.7.3"
 
 
 def find_root() -> Path:
