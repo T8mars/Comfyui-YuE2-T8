@@ -67,7 +67,7 @@ Get-FileHash .\Yue2-T8-Onekey-v1.5.4-Windows-NVIDIA.rar -Algorithm SHA256
 
 ### 1.7.0 · 选择 3B 或 4.6B v2
 
-1. 原工作流继续用 **YuE2-3B**。体验新底模可打开 [07 · 4.6B v2 歌曲生成](workflows/07_4.6B_v2歌曲生成.json)，也可在 **YuE2 模型服务** 的最后一项 `yue2_model` 选择 `YuE2-RS-FTW-4.6B_v2`。同一条生成链使用同一个模型服务输出。
+1. 原工作流继续用 **YuE2-3B**。体验新底模可打开 [07 · 4.6B v2 歌曲生成](workflows/07_4.6B_v2歌曲生成.json)，也可在 **YuE2 模型服务** 的 `yue2_model` 下拉框选择 `YuE2-RS-FTW-4.6B_v2`。同一条生成链使用同一个模型服务输出。
 2. 代码更新包不含权重。下载 [4.6B v2 BF16 目录版](https://huggingface.co/t8star/YuE2-RS-FTW-4.6B_v2-Comfy/tree/main)，将完整内容放在模型库的 `YuE2-RS-FTW-4.6B_v2` 文件夹中，与 [`YuE2-Vae`](https://huggingface.co/t8star/YuE2-Comfy/tree/main/YuE2-Vae) 并列。**仓库名带有 `-Comfy`，本地文件夹名不带这个后缀。** 保留原有 3B 模型。单文件 ComfyUI、INT8 和 GGUF 版本需要其他加载器。
 3. 生成只需所选底模与原版 VAE。转谱、换声和风格训练另需对应资源。保留已有的 `MODEL_MANIFEST.json`。更新后重启 YuE2 服务和 ComfyUI。多套服务共用电脑时，请用 `YUE2_SERVICE` 指定对应版本的节点服务地址。
 

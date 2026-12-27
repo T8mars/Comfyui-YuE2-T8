@@ -110,6 +110,16 @@ class VaeDecoderFiles(unittest.TestCase):
                     self.assertIn(vae_decoders.download_url(V1), str(caught.exception))
                 self.assertFalse(vae_decoders.readiness(self.root)["rs_x3_v1"])
 
+    def test_health_does_not_parse_incomplete_downloads(self):
+        self.directory.mkdir(parents=True)
+        (self.directory / V1).write_bytes(b"partial")
+        with patch.object(vae_decoders, "_diagnose", return_value="incomplete") as diagnose:
+            self.assertFalse(vae_decoders.readiness(self.root)["rs_x3_v1"])
+            diagnose.assert_not_called()
+            with self.assertRaisesRegex(ValueError, "incomplete"):
+                vae_decoders.resolve(self.root, "rs_x3_v1", verify=False)
+            diagnose.assert_called_once()
+
     def test_readiness_and_queueing_choose_the_same_file(self):
         good = safetensors_file(self.root / "good", decoder_tensors(), {"step": "161953"})
         self.pin(V1, good); self.pin(V1_FULL, good)

@@ -8,3 +8,6 @@
 *.txt text eol=lf
 *.yml text eol=lf
 *.svg text eol=lf
+# Keep the upstream VAE kit byte-identical on Windows.
+vendor/yue2_vae_rs/LICENSE text eol=lf
+vendor/yue2_vae_rs/NOTICE text eol=lf

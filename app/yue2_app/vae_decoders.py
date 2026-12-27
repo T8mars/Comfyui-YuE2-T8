@@ -58,7 +58,7 @@ def readiness(root: Path) -> dict[str, bool]:
     ready = {}
     for name in DECODERS:
         try:
-            ready[name] = resolve(root, name, verify=False) is not None
+            ready[name] = resolve(root, name, verify=False, diagnose=False) is not None
         except (OSError, ValueError):
             ready[name] = False
     return ready
@@ -101,7 +101,7 @@ def _diagnose(path: Path, name: str) -> str:
     return "内容与发布版不一致（下载不完整或已损坏）"
 
 
-def resolve(root: Path, value, *, verify: bool = True) -> dict | None:
+def resolve(root: Path, value, *, verify: bool = True, diagnose: bool = True) -> dict | None:
     """The selected release as a verified file identity, or None for the pinned YuE2-Vae decoder.
 
     The decoder-only file is preferred; the -full file (Standard encoder plus this decoder) is accepted in its place.
@@ -123,6 +123,9 @@ def resolve(root: Path, value, *, verify: bool = True) -> dict | None:
         raise ValueError(f"音频解码器 {name} 必须是普通文件，不接受符号链接或文件夹：{path}")
     size = path.stat().st_size
     if size != entry["size"] or (verify and sha256(path) != entry["sha256"]):
+        # Health is polled frequently, including while a user is still downloading the file.
+        if not diagnose:
+            raise ValueError(f"音频解码器 {name} 文件大小或哈希不符")
         raise ValueError(f"音频解码器 {name} 不是发布版文件：{path}；{_diagnose(path, name)}；"
                          f"期望 SHA-256：{entry['sha256']}；重新下载：{download_url(path.name)}")
     return {"release": name, "file": f"{DIRECTORY}/{path.name}", "path": str(path), "bytes": size,

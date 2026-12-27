@@ -23,6 +23,35 @@ class BackboneTests(unittest.TestCase):
             with self.assertRaises(ValueError):
                 ym.selected({"yue2_model": invalid})
 
+    def test_doctor_recognizes_tw_alone_and_checks_all_installed_backbones(self):
+        with tempfile.TemporaryDirectory() as tmp, patch.object(ym, "inspect_files", return_value={}) as check, \
+                patch("app.yue2_app.model_verify.verify_bundle") as bundle:
+            root = Path(tmp)
+            models = root / "models"
+            def install(name):
+                (models / name).mkdir(parents=True, exist_ok=True)
+                (models / name / "model.safetensors").touch()
+            install(ym.TW)
+            (models / ym.DEFAULT).mkdir()  # an empty placeholder is not a stock installation
+            name, verified = core_worker.verify_doctor_models(root, {})
+            self.assertEqual(name, ym.TW)
+            self.assertEqual(set(verified), {ym.TW, ym.VAE})
+            bundle.assert_not_called()
+            install(ym.FTW)
+            name, verified = core_worker.verify_doctor_models(root, {})
+            self.assertEqual(name, ym.FTW)
+            self.assertEqual(set(verified), {ym.TW, ym.FTW, ym.VAE})
+            install(ym.DEFAULT)
+            bundle.return_value = {ym.DEFAULT: {}, ym.VAE: {}}
+            name, verified = core_worker.verify_doctor_models(root, {})
+            self.assertEqual(name, ym.DEFAULT)
+            self.assertEqual(set(verified), {*ym.DEPTH, ym.VAE})
+            bundle.assert_called_once_with(root, progress=False)
+            name, verified = core_worker.verify_doctor_models(root, TW)
+            self.assertEqual(name, ym.TW)
+            self.assertEqual(set(verified), {ym.TW, ym.VAE})
+            self.assertTrue(all(c.kwargs["full"] for c in check.call_args_list))
+
     def test_standalone_generation_and_bad_files(self):
         with tempfile.TemporaryDirectory() as tmp:
             root = Path(tmp)
@@ -231,6 +260,7 @@ class NodeTests(unittest.TestCase):
                 request = nodes.base_request(handle)
                 self.assertEqual((request["yue2_model"], request.get("vae_decoder", "standard")), (backbone, decoder))
                 self.assertEqual(json.loads(status)["layers"], ym.DEPTH[backbone])
+                self.assertEqual(json.loads(status)["vae_decoder"], decoder)
 
     def test_handle_propagation_and_wrong_service(self):
         from comfyui_nodes import nodes

@@ -172,8 +172,8 @@ class YuE2ModelLoader:
                 raise RuntimeError(f"未找到音频解码器 {vae_decoder}：请下载 YuE2-VAE-RS 解码器到模型库的 YuE2-VAE-RS 文件夹"
                                    "（https://huggingface.co/goldhub/YuE2-RS-Finetunes/tree/main/VAE-RS）")
             handle["vae_decoder"] = vae_decoder
-        status = {"yue2_model": yue2_model, "layers": (selected or {}).get("layers", 28),
-                  "path": (selected or {}).get("path"), "model_loading": model_loading, **health}
+        status = {**health, "yue2_model": yue2_model, "layers": (selected or {}).get("layers", 28),
+                  "path": (selected or {}).get("path"), "model_loading": model_loading, "vae_decoder": vae_decoder}
         return (handle, json.dumps(status, ensure_ascii=False))
 
 

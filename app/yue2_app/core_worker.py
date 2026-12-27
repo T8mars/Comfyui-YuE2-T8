@@ -641,29 +641,39 @@ def run_render_plan(root: Path, ctx: JobContext, request: dict) -> dict:
         ctx.memory("pipeline_closed")
 
 
+def verify_doctor_models(root: Path, request: dict) -> tuple[str, dict]:
+    """Check the selected backbone, or the stock bundle and every installed standalone backbone."""
+    from .model_verify import verify_bundle
+
+    name = yue2_models.selected(request)
+    folder = yue2_models.model_directory(root, strict=True)
+    if "yue2_model" in request:
+        yue2_models.provenance(root, name, vae=True)
+        return name, {key: yue2_models.inspect_files(folder, key, full=True) for key in (name, yue2_models.VAE)}
+
+    standalone = [key for key in yue2_models.STANDALONE if (folder / key / "model.safetensors").is_file()]
+    if standalone and not (folder / yue2_models.DEFAULT / "model.safetensors").exists():
+        name = standalone[0]
+        yue2_models.provenance(root, name, vae=True)
+        verified = {yue2_models.VAE: yue2_models.inspect_files(folder, yue2_models.VAE, full=True)}
+    else:
+        verified = verify_bundle(root, progress=False)
+    for key in standalone:
+        verified[key] = yue2_models.inspect_files(folder, key, full=True)
+    return name, verified
+
+
 def run_doctor(root: Path, ctx: JobContext, request: dict) -> dict:
     import importlib.metadata
 
     import torch
-
-    from .model_verify import verify_bundle
 
     ctx.update("doctor")
     if not torch.cuda.is_available():
         raise RuntimeError("自检失败：未检测到 CUDA/HIP 兼容 GPU")
     if not torch.cuda.is_bf16_supported():
         raise RuntimeError("自检失败：GPU 不支持 BF16")
-    name = yue2_models.selected(request)
-    folder = yue2_models.model_directory(root, strict=True)
-    if "yue2_model" not in request and not (folder / name).is_dir() and (folder / yue2_models.FTW).is_dir():
-        name = yue2_models.FTW
-    if name == yue2_models.DEFAULT and "yue2_model" not in request:
-        verified = verify_bundle(root, progress=False)
-        if (folder / yue2_models.FTW / "model.safetensors").is_file():
-            verified[yue2_models.FTW] = yue2_models.inspect_files(folder, yue2_models.FTW, full=True)
-    else:
-        yue2_models.provenance(root, name, vae=True)
-        verified = {key: yue2_models.inspect_files(folder, key, full=True) for key in (name, yue2_models.VAE)}
+    name, verified = verify_doctor_models(root, request)
     packages = {name: importlib.metadata.version(name) for name in
                 ("torch", "transformers", "huggingface-hub", "safetensors", "tiktoken", "soundfile")}
     hip_version = getattr(torch.version, "hip", None)
