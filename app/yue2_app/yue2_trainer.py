@@ -38,6 +38,8 @@ def training_config(value: dict | None) -> dict:
         "mode": "cot_off_ar_lora",
     }
     name = yue2_models.selected(value)
+    if name == yue2_models.TW:
+        raise ValueError(f"{name} 首期只用于生成，歌曲风格训练请选择 YuE2-3B 或 4.6B v2")
     if name != yue2_models.DEFAULT:
         # Preserve hashes of pre-selection 3B training runs.
         result["yue2_model"] = name

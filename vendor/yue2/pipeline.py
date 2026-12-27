@@ -126,7 +126,8 @@ class YuE2Pipeline:
                  backend="torch", generation_config=None, verify_hashes=True,
                  vae_core_frames=None, quantization="none", offload_ar=True, progress=True,
                  nar_attention="sdpa", nar_query_chunk_size=256, on_stage_progress=None,
-                 on_memory=None, model_loading="auto", resolved_loading=None):
+                 on_memory=None, model_loading="auto", resolved_loading=None,
+                 vae_decoder=None):
         if not isinstance(progress, bool):
             raise TypeError("progress must be True or False")
         self.progress = progress
@@ -145,6 +146,11 @@ class YuE2Pipeline:
             raise ValueError("memory_budget_gib must be positive")
         if vae_core_frames is not None and (type(vae_core_frames) is not int or vae_core_frames <= 0):
             raise ValueError("vae_core_frames must be a positive integer")
+        # Optional YuE2-VAE-RS decoder file: decode only; encode and model identity keep the pinned VAE.
+        if vae_decoder is not None and (not isinstance(vae_decoder, dict)
+                                        or not {"release", "path", "sha256", "halo_frames"} <= set(vae_decoder)):
+            raise ValueError("vae_decoder must be a resolved YuE2-VAE-RS file identity")
+        self.vae_decoder = dict(vae_decoder) if vae_decoder is not None else None
         if device == "auto":
             device = "cuda" if torch.cuda.is_available() else "mps" if torch.backends.mps.is_available() else "cpu"
         self.device = torch.device(device)
@@ -167,8 +173,8 @@ class YuE2Pipeline:
         self.staged = layout == "staged"
         self.cpu_offload_enabled = use_cpu_offload(
             "gpu" if self.staged else layout, self.device, memory_budget_gib, physical, backend, quantization)
-        self.backbone_name = ("YuE2-RS-FTW-4.6B_v2" if self.model_dir.name == "YuE2-RS-FTW-4.6B_v2"
-                              else "YuE2-3B")
+        self.backbone_name = (self.model_dir.name if self.model_dir.name in
+                              {"YuE2-RS-FTW-4.6B_v2", "YuE2-3B-RS-TW-2.0x0.75"} else "YuE2-3B")
         self.model_transform = None
         if self.cpu_offload_enabled:
             self.backend = "torch-eager"
@@ -372,7 +378,15 @@ class YuE2Pipeline:
                 self._model.to("cpu")
             if self.device.type == "cuda":
                 torch.cuda.empty_cache()
-            if vae is not None:
+            decoder = self.vae_decoder if vae is None else None
+            if decoder is not None:
+                # Hash again at decode time: a file replaced after the job was verified is refused, never trusted.
+                path = Path(decoder["path"])
+                if path.is_symlink() or not path.is_file() or sha256_file(path) != decoder["sha256"]:
+                    raise ValueError(f"YuE2-VAE-RS decoder file changed after verification: {path}")
+                from yue2_vae_rs import load_decoder
+                model = load_decoder(path, device=self.device, allow_standard=False)
+            elif vae is not None:
                 model = YuE2VAE.from_pretrained(vae, decoder_only=True, device=self.device)
             else:
                 if self._vae is None:
@@ -397,7 +411,8 @@ class YuE2Pipeline:
                         audio = model.decode(z.to(self.device)).cpu()
                         status.update(1)
                     else:
-                        audio = model.decode_tiled(z, core_frames=self.vae_core_frames, halo_frames=16,
+                        halo = 16 if decoder is None else int(decoder["halo_frames"])
+                        audio = model.decode_tiled(z, core_frames=self.vae_core_frames, halo_frames=halo,
                                                    output_device="cpu", on_progress=report)
                 if not torch.isfinite(audio).all():
                     raise ValueError("VAE produced non-finite audio")
@@ -428,7 +443,13 @@ class YuE2Pipeline:
                 "offload_ar": self.offload_ar, "runtime_sha256": self.runtime_sha256,
                 "nar_attention": self.nar_attention, "nar_query_chunk_size": self.nar_query_chunk_size,
                 "decoder_release": json.loads((self.vae_dir / "config.json").read_text()).get("release_variant"),
-                "validation_status": "unvalidated"}
+                "validation_status": "unvalidated",
+                # Only a selected VAE-RS decoder adds keys, so standard request identities stay unchanged.
+                **({} if self.vae_decoder is None else {
+                    "vae_halo_frames": int(self.vae_decoder["halo_frames"]), "decoder_release": self.vae_decoder["release"],
+                    "vae_decoder": {key: self.vae_decoder[key] for key in
+                                    ("release", "file", "bytes", "sha256", "source", "revision")
+                                    if key in self.vae_decoder}})}
 
     def __call__(self, style=None, lyrics=None, *, tags=None, abc_sampling=None,
                  semantic_sampling=None, cancelled=None, on_token=None, **kwargs):

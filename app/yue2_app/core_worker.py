@@ -23,6 +23,7 @@ from .artifacts import (
 from . import yue2_models
 from .config import model_paths, upstream_path
 from .io import atomic_json, within
+from .vae_decoders import STANDARD, resolve as resolve_vae_decoder
 from .worker_common import JobContext, configure_environment
 
 
@@ -53,6 +54,9 @@ def vae_core_frames_for(request: dict, physical_memory_gib: float | None = None)
         except Exception:
             physical_memory_gib = budget
     effective_memory_gib = min(float(physical_memory_gib), budget)
+    if effective_memory_gib <= 12 and request.get("vae_decoder") not in (None, STANDARD):
+        # VAE-RS x3 reads 60 frames on each side of a tile, so a 128 core already decodes 248 frames.
+        return 128
     if request.get("model_loading", "auto") == "cpu-offload" or (request.get("model_loading", "auto") == "auto" and effective_memory_gib <= 12):
         return 128
     return 1024 if effective_memory_gib >= 20 else 512
@@ -124,6 +128,7 @@ def create_pipe(root: Path, request: dict):
         nar_query_chunk_size=int(request.get("nar_query_chunk_size", 256)),
         verify_hashes=bool(request.get("verify_hashes", False)), progress=False,
         vae_core_frames=vae_core_frames_for(request, 10 if mode in ("staged", "cpu-offload") else None),
+        vae_decoder=resolve_vae_decoder(root, request.get("vae_decoder")),
     )
     if name != yue2_models.DEFAULT:
         pipe.weights["yue2_model"] = name
@@ -153,15 +158,15 @@ def create_pipe(root: Path, request: dict):
         if (asset["metadata"].get("adapter_content_sha256") and
                 asset["metadata"]["adapter_content_sha256"] != expected_ar["content_sha256"]):
             raise ValueError("歌曲风格模型与训练记录不一致")
-        if name == yue2_models.FTW and expected_ar["metadata"].get("base") != yue2_models.provenance(root, name, vae=False):
-            raise ValueError("4.6B LoRA 缺少匹配的训练来源")
+        if name in yue2_models.STANDALONE and expected_ar["metadata"].get("base") != yue2_models.provenance(root, name, vae=False):
+            raise ValueError(f"{name} 的 LoRA 缺少匹配的训练来源")
         # A zero-strength A/B control must not install the 3B acoustic
         # companion either. It replaces input/output layers even at AR scale 0.
         if scale == 0:
             return pipe
         if name == yue2_models.DEFAULT and not nar.is_file():
             raise ValueError("这个风格模型需要 v4 NAR 配套资源，请先在训练工作台安装")
-        expected_nar = None if name == yue2_models.FTW else {"sha256": file_sha256(nar), "bytes": nar.stat().st_size, "rank": 32,
+        expected_nar = None if name in yue2_models.STANDALONE else {"sha256": file_sha256(nar), "bytes": nar.stat().st_size, "rank": 32,
                         "merged_linears": 196, "io_replaced": True,
                         "scaling_convention": "weight_plus_scale_times_B_matmul_A"}
         if expected_nar:
@@ -546,6 +551,15 @@ def run_synthesize(root: Path, ctx: JobContext, request: dict) -> dict:
         ctx.memory("pipeline_closed")
 
 
+def decoder_record(pipe) -> dict:
+    """The selected YuE2-VAE-RS release for decode manifests; nothing for the pinned YuE2-Vae decoder."""
+    decoder = getattr(pipe, "vae_decoder", None)
+    if not isinstance(decoder, dict):
+        return {}
+    return {"vae_decoder": {key: decoder[key] for key in ("release", "file", "bytes", "sha256", "source", "revision")},
+            "vae_halo_frames": decoder["halo_frames"]}
+
+
 def run_decode(root: Path, ctx: JobContext, request: dict) -> dict:
     import soundfile as sf
 
@@ -583,7 +597,8 @@ def run_decode(root: Path, ctx: JobContext, request: dict) -> dict:
             destination, "decode_manifest.json", "yue2-decode-v1",
             ["audio.flac"], models=generation_provenance(root, pipe.weights),
             source={"latent_manifest": manifest_reference(latent_manifest_path)},
-            config={"sample_rate": 48000, "vae_decode": "halo_crop"},
+            config={"sample_rate": 48000, "vae_decode": "halo_crop",
+                    **decoder_record(pipe)},
         )
         return {"audio": str(path), "artifact_dir": str(destination),
                 "sample_rate": 48000, "audio_seconds": len(audio) / 48000,
@@ -626,29 +641,39 @@ def run_render_plan(root: Path, ctx: JobContext, request: dict) -> dict:
         ctx.memory("pipeline_closed")
 
 
+def verify_doctor_models(root: Path, request: dict) -> tuple[str, dict]:
+    """Check the selected backbone, or the stock bundle and every installed standalone backbone."""
+    from .model_verify import verify_bundle
+
+    name = yue2_models.selected(request)
+    folder = yue2_models.model_directory(root, strict=True)
+    if "yue2_model" in request:
+        yue2_models.provenance(root, name, vae=True)
+        return name, {key: yue2_models.inspect_files(folder, key, full=True) for key in (name, yue2_models.VAE)}
+
+    standalone = [key for key in yue2_models.STANDALONE if (folder / key / "model.safetensors").is_file()]
+    if standalone and not (folder / yue2_models.DEFAULT / "model.safetensors").exists():
+        name = standalone[0]
+        yue2_models.provenance(root, name, vae=True)
+        verified = {yue2_models.VAE: yue2_models.inspect_files(folder, yue2_models.VAE, full=True)}
+    else:
+        verified = verify_bundle(root, progress=False)
+    for key in standalone:
+        verified[key] = yue2_models.inspect_files(folder, key, full=True)
+    return name, verified
+
+
 def run_doctor(root: Path, ctx: JobContext, request: dict) -> dict:
     import importlib.metadata
 
     import torch
-
-    from .model_verify import verify_bundle
 
     ctx.update("doctor")
     if not torch.cuda.is_available():
         raise RuntimeError("自检失败：未检测到 CUDA/HIP 兼容 GPU")
     if not torch.cuda.is_bf16_supported():
         raise RuntimeError("自检失败：GPU 不支持 BF16")
-    name = yue2_models.selected(request)
-    folder = yue2_models.model_directory(root, strict=True)
-    if "yue2_model" not in request and not (folder / name).is_dir() and (folder / yue2_models.FTW).is_dir():
-        name = yue2_models.FTW
-    if name == yue2_models.DEFAULT and "yue2_model" not in request:
-        verified = verify_bundle(root, progress=False)
-        if (folder / yue2_models.FTW / "model.safetensors").is_file():
-            verified[yue2_models.FTW] = yue2_models.inspect_files(folder, yue2_models.FTW, full=True)
-    else:
-        yue2_models.provenance(root, name, vae=True)
-        verified = {key: yue2_models.inspect_files(folder, key, full=True) for key in (name, yue2_models.VAE)}
+    name, verified = verify_doctor_models(root, request)
     packages = {name: importlib.metadata.version(name) for name in
                 ("torch", "transformers", "huggingface-hub", "safetensors", "tiktoken", "soundfile")}
     hip_version = getattr(torch.version, "hip", None)

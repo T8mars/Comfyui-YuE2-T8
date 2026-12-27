@@ -1,7 +1,7 @@
 // Keep the backbone separate from optional style adapters and the ACE engine.
 (() => {
-  const base = 'YuE2-3B', ftw = 'YuE2-RS-FTW-4.6B_v2';
-  const labels = {[base]:'3B · 原版', [ftw]:'4.6B v2 · RS-FTW'};
+  const base = 'YuE2-3B', ftw = 'YuE2-RS-FTW-4.6B_v2', tw = 'YuE2-3B-RS-TW-2.0x0.75';
+  const labels = {[base]:'3B · 原版', [ftw]:'4.6B v2 · RS-FTW', [tw]:'3B · RS-TW 2.0 × 0.75'};
   const fields = new Map();
   let catalog = {};
   function value(panel) {
@@ -31,7 +31,7 @@
   function restore(panel, name, legacy = false) {
     const field = fields.get(panel);
     if (!field) return;
-    field.select.value = name === ftw ? ftw : base;
+    field.select.value = Object.hasOwn(labels, name) ? name : base;
     update(panel);
     if (panel === 'create') matchStyle(document.querySelector('#create-form [data-style-model]'), legacy);
   }

@@ -770,6 +770,40 @@ def assert_cleanup_reference_navigation(browser, url: str, output: Path) -> None
     context.close()
 
 
+def assert_optional_backbone_and_decoder(browser, url: str) -> None:
+    """Exercise the real generation form without downloading models or queuing work."""
+    page = browser.new_page(viewport={"width": 390, "height": 844})
+    try:
+        page.goto(url, wait_until="domcontentloaded")
+        wait_for_ui(page)
+        page.locator('.studio-sidebar [data-tab="create"]').evaluate("button => button.click()")
+        form = page.locator("#create-form")
+        backbone = form.locator("[data-yue2-model]")
+        decoder = form.locator("[data-vae-decoder]")
+        tw = "YuE2-3B-RS-TW-2.0x0.75"
+        expect(page.locator(f'#training-form [data-yue2-model] option[value="{tw}"]')).to_have_count(0)
+        expect(page.locator("#training-form [data-yue2-model]")).to_have_count(1)
+        expect(decoder).to_have_value("standard")
+        backbone.select_option(tw)
+        form.locator("details.advanced > summary").click()
+        decoder.select_option("rs_x3_v2")
+        expect(decoder.locator("option:checked")).to_contain_text("未就绪")
+        # Refresh while the non-default selections are active.
+        form.locator(".yue2-picker button").click()
+        expect(backbone).to_have_value(tw)
+        expect(decoder).to_have_value("rs_x3_v2")
+        assert_no_page_overflow(page, "optional generation weights on phone")
+        page.route("**/api/jobs", lambda route: route.fulfill(status=400, json={"error": "fixture"}))
+        with page.expect_request(lambda r: r.method == "POST" and r.url.endswith("/api/jobs")) as sent:
+            form.locator("#create-button").click()
+        payload = sent.value.post_data_json
+        assert payload["kind"] == "generate"
+        assert payload["request"]["yue2_model"] == tw
+        assert payload["request"]["vae_decoder"] == "rs_x3_v2"
+    finally:
+        page.close()
+
+
 def run_browser(url: str, output: Path) -> dict:
     console_errors: list[str] = []
     with sync_playwright() as playwright:
@@ -1209,6 +1243,7 @@ def run_browser(url: str, output: Path) -> dict:
         assert_audit_races(browser, url, output)
         assert_training_cleanup(browser, url, output)
         assert_cleanup_reference_navigation(browser, url, output)
+        assert_optional_backbone_and_decoder(browser, url)
         from scripts.midi_browser_smoke import assert_midi_races, assert_midi_boundaries
         midi_regressions = assert_midi_races(browser, url, output)
         midi_regressions['boundaries'] = assert_midi_boundaries(browser, url, output)
@@ -1222,6 +1257,7 @@ def run_browser(url: str, output: Path) -> dict:
     return {
         "viewports": ["1366x900", "820x900", "390x844"],
         "scenarios": [
+            "the phone generation form sends the selected RS-TW and x3 decoder together and excludes RS-TW from training",
             "low-VRAM loading defaults to auto, synchronizes across generation pages and survives browser reloads with reserve guidance",
             "seeded project and asset cards stay within the desktop viewport",
             "asset use, edit and read dialogs expose accessible names",

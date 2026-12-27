@@ -10,6 +10,7 @@ from pathlib import Path
 from .model_verify import PINNED_MODELS
 from . import yue2_models
 from .settings import model_directory, settings_info
+from .vae_decoders import readiness as vae_decoder_readiness
 
 
 def kit_root() -> Path:
@@ -57,7 +58,7 @@ def upstream_path(root: Path | None = None) -> Path:
 def model_paths(root: Path | None = None, *, strict: bool = True, yue2_model: str = yue2_models.DEFAULT) -> dict[str, Path]:
     models = model_directory((root or ROOT).resolve(), strict=strict)
     name = yue2_models.selected({"yue2_model": yue2_model})
-    if strict and name == yue2_models.FTW:
+    if strict and name in yue2_models.STANDALONE:
         yue2_models.inspect_files(models, name)
     return {
         "model": models / name,
@@ -167,6 +168,7 @@ def runtime_ready(root: Path | None = None) -> dict[str, object]:
         "renderer": renderer,
         "models": models,
         "yue2_models": yue2_models.generation_catalog(base),
+        "vae_decoders": vae_decoder_readiness(base),
         "voice_models": voice_models,
         "voice_source": voice_source,
         "upstream_source": all(_nonempty(source / filename) for filename in ("__init__.py", "pipeline.py")),

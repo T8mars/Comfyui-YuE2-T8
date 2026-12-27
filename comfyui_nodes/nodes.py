@@ -10,7 +10,7 @@ from . import client
 
 CATEGORY = "YuE2 音乐"
 NONE_CHOICE = "不使用"
-BACKBONES = ["YuE2-3B", "YuE2-RS-FTW-4.6B_v2"]
+BACKBONES = ["YuE2-3B", "YuE2-RS-FTW-4.6B_v2", "YuE2-3B-RS-TW-2.0x0.75"]
 
 
 def _record_choices(path: str, key: str, *, empty: str, predicate=None) -> list[str]:
@@ -69,13 +69,18 @@ def _selected_id(value: str, label: str) -> str:
     return match.group(1)
 
 
+VAE_DECODERS = ["standard", "rs_x3_v1", "rs_x3_v2"]
+
+
 def base_request(model: dict) -> dict:
     return {"backend": model["backend"], "memory_budget_gib": model["memory_budget_gib"],
             "yue2_model": model.get("yue2_model", BACKBONES[0]),
             "offload_ar": model.get("offload_ar", True),
             "model_loading": model.get("model_loading", "auto"),
             "nar_attention": model.get("nar_attention", "sdpa"),
-            "nar_query_chunk_size": model.get("nar_query_chunk_size", 256)}
+            "nar_query_chunk_size": model.get("nar_query_chunk_size", 256),
+            # Old workflows and the default keep the pinned YuE2-Vae decoder and send exactly the previous request.
+            **({"vae_decoder": model["vae_decoder"]} if model.get("vae_decoder", "standard") != "standard" else {})}
 
 
 def audio_value(path: str):
@@ -129,6 +134,7 @@ class YuE2ModelLoader:
             "nar_query_chunk_size": ("INT", {"default": 256, "min": 1, "max": 1024}),
             "yue2_model": (BACKBONES, {"default": BACKBONES[0],
                 "tooltip": "底模须与歌曲风格 LoRA、计划和中间文件一致。Use a matching LoRA and plan."}),
+            "vae_decoder": (VAE_DECODERS, {"default": "standard"}),
         }}
     RETURN_TYPES = ("YUE2_MODEL", "STRING")
     RETURN_NAMES = ("model", "status")
@@ -136,14 +142,14 @@ class YuE2ModelLoader:
     CATEGORY = CATEGORY
 
     def load(self, backend, memory_budget_gib, offload_ar, nar_attention="sdpa", nar_query_chunk_size=256, model_loading="auto",
-             yue2_model=BACKBONES[0]):
+             yue2_model=BACKBONES[0], vae_decoder="standard"):
         health = client.ensure_service()
         ready = health["ready"]
         if yue2_model not in BACKBONES:
             raise ValueError(f"不支持的 YuE2 底模 {yue2_model}")
         selected = ready.get("yue2_models", {}).get(yue2_model)
         if selected is None and yue2_model != BACKBONES[0]:
-            raise RuntimeError("当前服务不支持 4.6B v2，请更新 YuE2 节点和服务并核对端口")
+            raise RuntimeError(f"当前服务不支持 {yue2_model}，请更新 YuE2 节点和服务并核对端口")
         if selected is not None and not selected["ready"]:
             raise RuntimeError(selected["error"] or f"请检查 {yue2_model} 目录与 VAE")
         missing = [name for name in ("model", "vae") if not ready["models"].get(name)]
@@ -159,8 +165,15 @@ class YuE2ModelLoader:
         handle = {"yue2_model": yue2_model, "backend": backend, "memory_budget_gib": float(memory_budget_gib),
                   "offload_ar": bool(offload_ar), "service": client.SERVICE, "model_loading": model_loading,
                   "nar_attention": nar_attention, "nar_query_chunk_size": int(nar_query_chunk_size)}
-        status = {"yue2_model": yue2_model, "layers": (selected or {}).get("layers", 28),
-                  "path": (selected or {}).get("path"), "model_loading": model_loading, **health}
+        if vae_decoder != "standard":
+            if vae_decoder not in VAE_DECODERS:
+                raise ValueError("音频解码器必须是 " + "、".join(VAE_DECODERS))
+            if not ready.get("vae_decoders", {}).get(vae_decoder):
+                raise RuntimeError(f"未找到音频解码器 {vae_decoder}：请下载 YuE2-VAE-RS 解码器到模型库的 YuE2-VAE-RS 文件夹"
+                                   "（https://huggingface.co/goldhub/YuE2-RS-Finetunes/tree/main/VAE-RS）")
+            handle["vae_decoder"] = vae_decoder
+        status = {**health, "yue2_model": yue2_model, "layers": (selected or {}).get("layers", 28),
+                  "path": (selected or {}).get("path"), "model_loading": model_loading, "vae_decoder": vae_decoder}
         return (handle, json.dumps(status, ensure_ascii=False))
 
 

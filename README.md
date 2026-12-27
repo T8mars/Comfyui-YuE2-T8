@@ -67,7 +67,7 @@ Get-FileHash .\Yue2-T8-Onekey-v1.5.4-Windows-NVIDIA.rar -Algorithm SHA256
 
 ### 1.7.0 · 选择 3B 或 4.6B v2
 
-1. 原工作流继续用 **YuE2-3B**。体验新底模可打开 [07 · 4.6B v2 歌曲生成](workflows/07_4.6B_v2歌曲生成.json)，也可在 **YuE2 模型服务** 的最后一项 `yue2_model` 选择 `YuE2-RS-FTW-4.6B_v2`。同一条生成链使用同一个模型服务输出。
+1. 原工作流继续用 **YuE2-3B**。体验新底模可打开 [07 · 4.6B v2 歌曲生成](workflows/07_4.6B_v2歌曲生成.json)，也可在 **YuE2 模型服务** 的 `yue2_model` 下拉框选择 `YuE2-RS-FTW-4.6B_v2`。同一条生成链使用同一个模型服务输出。
 2. 代码更新包不含权重。下载 [4.6B v2 BF16 目录版](https://huggingface.co/t8star/YuE2-RS-FTW-4.6B_v2-Comfy/tree/main)，将完整内容放在模型库的 `YuE2-RS-FTW-4.6B_v2` 文件夹中，与 [`YuE2-Vae`](https://huggingface.co/t8star/YuE2-Comfy/tree/main/YuE2-Vae) 并列。**仓库名带有 `-Comfy`，本地文件夹名不带这个后缀。** 保留原有 3B 模型。单文件 ComfyUI、INT8 和 GGUF 版本需要其他加载器。
 3. 生成只需所选底模与原版 VAE。转谱、换声和风格训练另需对应资源。保留已有的 `MODEL_MANIFEST.json`。更新后重启 YuE2 服务和 ComfyUI。多套服务共用电脑时，请用 `YUE2_SERVICE` 指定对应版本的节点服务地址。
 
@@ -84,6 +84,8 @@ models/
 ```
 
 可在程序根目录执行 `runtime\python.exe scripts\verify_models.py --root . --yue2-model YuE2-RS-FTW-4.6B_v2` 核对底模与 VAE。新权重为 9,274,907,648 字节。首次使用会校验文件，机械硬盘读取大模型需要时间。
+
+**可选 3B 合并权重**　[RS-TW 2.0 × 0.75](https://huggingface.co/goldhub/YuE2-RS-Finetunes/tree/1543b79caff4c7b9a951ec9dbd07f91cc2d84abc) 是 Ruach Studio 在 YuE2-3B 上微调后合并的 BF16 权重，同为 28 层，首期只用于生成，不接受原版 3B 的计划、中间文件和风格 LoRA。在模型库新建 `YuE2-3B-RS-TW-2.0x0.75` 文件夹，放入该固定版本的 [`YuE2-3B-RS-TW-2.0x0.75-BF16.safetensors`](https://huggingface.co/goldhub/YuE2-RS-Finetunes/resolve/1543b79caff4c7b9a951ec9dbd07f91cc2d84abc/YuE2-3B-RS-TW-2.0x0.75-BF16.safetensors)（改名为 `model.safetensors`，7,261,442,488 字节）、`config.json`、`qwen.tiktoken` 和 `yue2_generation_config.json`，再将 `yue2_model` 选为 `YuE2-3B-RS-TW-2.0x0.75`。不要替换 `YuE2-3B` 文件夹里的文件。许可为 CC BY-NC-SA 4.0。
 
 **短歌试听**　歌曲创作的「高级设置」中可以填写歌曲时长上限（秒）。0 沿用模型默认值。短歌可先试 90 秒，减少预留的显存。歌曲可以提前结束，到达上限会截断，制作完整歌曲时请留足时间。 ComfyUI 的 YuE2GenerateSong 节点对应参数为 `max_seconds`。
 
@@ -429,6 +431,17 @@ ComfyUI/custom_nodes/yue2-t8/models/MULACOVER_MODEL_MANIFEST.json
 .\install_runtime.bat -ModelsDirectory "D:\AI\YuE2-models"
 ```
 
+#### 可选：YuE2-VAE-RS x3 音频解码器
+
+[YuE2-VAE-RS x3](https://huggingface.co/goldhub/YuE2-RS-Finetunes/tree/main/VAE-RS) v1 / v2 是 Ruach Studio 在 m-a-p YuE2-Vae 标准解码器基础上扩大三倍、用音乐继续训练的解码器，读取同一组潜变量，只替换最后一步音频解码。需要时把文件下载到模型库的 `YuE2-VAE-RS` 文件夹，不放入 `MODEL_MANIFEST.json`：
+
+```text
+models/YuE2-VAE-RS/YuE2-VAE-RS-x3_v1.safetensors
+models/YuE2-VAE-RS/YuE2-VAE-RS-x3_v2.safetensors
+```
+
+也接受同名的 `-full` 文件（标准编码器加该解码器）。歌曲创作“高级设置”的“音频解码器”、ComfyUI YuE2 模型加载节点的 `vae_decoder` 和 API 的 `vae_decoder`（`standard`、`rs_x3_v1`、`rs_x3_v2`）选择解码器；默认 `standard` 与以前完全相同。任务开始和解码前都按固定 SHA-256 校验文件，半精度、缺张量或放错版本的文件会说明原因后拒绝。x3 只以 float32 解码，关闭 TF32，分块两侧各读 60 帧上下文；解码更慢、占用更多显存。权重为 CC BY-NC 4.0（署名 YuE2、m-a-p 与 Ruach Studio），加载代码 `vendor/yue2_vae_rs` 为 Apache-2.0，DOI [10.5281/zenodo.24167962](https://doi.org/10.5281/zenodo.24167962)。
+
 ### 社区训练示例
 
 [CSD Korean Female v1](https://huggingface.co/t8star/YuE2-Comfy/tree/main/Community-Models/CSD-Korean-Female-v1) 提供一个可导入的 RVC 歌声音色包、一个 YuE2 AR 风格 LoRA、固定 NAR 配套文件和三段试听。RVC 使用 46 段共 68.5 分钟录音训练 100 轮；YuE2 LoRA 完成 800 步，并按歌曲隔离验证集后选用第 200 步的最低验证损失检查点。新版完整整合包已预装这两个训练示例。
@@ -499,6 +512,8 @@ Existing workflows default to **YuE2-3B**. Open [07 · 4.6B v2 song](workflows/0
 
 Download the [4.6B v2 BF16 directory](https://huggingface.co/t8star/YuE2-RS-FTW-4.6B_v2-Comfy/tree/main). Save the contents to `YuE2-RS-FTW-4.6B_v2/` beside [`YuE2-Vae/`](https://huggingface.co/t8star/YuE2-Comfy/tree/main/YuE2-Vae) in the model library. Omit the `-Comfy` suffix from the local folder name. Use the root BF16 `model.safetensors`, configuration files, `qwen.tiktoken` and `weights_manifest.json`. Keep the original bundle manifest. The code update excludes model weights. Single-file ComfyUI, INT8 and GGUF variants require other loaders.
 
+An optional 3B merge, [RS-TW 2.0 × 0.75](https://huggingface.co/goldhub/YuE2-RS-Finetunes/tree/1543b79caff4c7b9a951ec9dbd07f91cc2d84abc) by Ruach Studio, is a separate 28-layer backbone for generation only. Plans, intermediate files and style LoRAs made with the stock 3B are refused. Create `YuE2-3B-RS-TW-2.0x0.75/` in the model library and add four files from that fixed revision: [`YuE2-3B-RS-TW-2.0x0.75-BF16.safetensors`](https://huggingface.co/goldhub/YuE2-RS-Finetunes/resolve/1543b79caff4c7b9a951ec9dbd07f91cc2d84abc/YuE2-3B-RS-TW-2.0x0.75-BF16.safetensors) renamed to `model.safetensors`, `config.json`, `qwen.tiktoken` and `yue2_generation_config.json`. Then set `yue2_model` to `YuE2-3B-RS-TW-2.0x0.75`. Leave the `YuE2-3B` folder as it is. The weights are CC BY-NC-SA 4.0.
+
 Use `auto` for available GPU memory. The CPU offload fallback is slower. Choose the training backbone before taking a dataset snapshot. Use a matching style LoRA with `cot=off`. The 38-layer release uses its native acoustic layers. To compare models, reuse the ABC text in a new job. Plans, intermediate files and training checkpoints are model-specific.
 
 
@@ -509,6 +524,8 @@ Install it with `comfy node install yue2-t8`, then run `install_runtime.bat` onc
 The node pack supports Chinese and English lyrics, editable ABC plans, multi-candidate generation, SheetSage2 transcription, melody remake, MuLaCover audio/MIDI remixing, Seed-VC and RVC voice conversion, YuE2 style LoRA and RVC training, staged inference, per-task cancellation, history, and artifact export. Training datasets and rights review are prepared in the local studio; native ComfyUI nodes run the checked project and can connect the resulting model directly to generation or voice conversion. MuLaCover results include playable audio and extracted melody, chord and drum MIDI, and can be sent directly to voice conversion. A separate native, in-process node package is available at [Comfyui-Mulacover-T8](https://github.com/T8mars/Comfyui-Mulacover-T8).
 
 The model root is shared by the WebUI, ComfyUI nodes and native MuLaCover nodes. For all optional features, keep the original model directories (`YuE2-3B`, `YuE2-Vae`, `MuLaCover`, `HeartCodec-oss`, `Qwen3-Embedding-0.6B`, `SymbolicTranscriptor`, `SheetSage2`, `MERT-v2-FullSong`, `Demucs`, `Seed-VC`, `RVC`, and `YuE2-training`) plus `MODEL_MANIFEST.json`, `VOICE_MODEL_MANIFEST.json` and `MULACOVER_MODEL_MANIFEST.json`. YuE2 style training also requires `YuE2-training/regularizer-safe-v1/codec.npy`, `offsets.npy` and `metadata.json`; the installer is pinned to the verified model commit that contains these files.
+
+Optional YuE2-VAE-RS x3 decoders (v1, v2, by Ruach Studio, CC BY-NC 4.0) decode the same latents with a larger decoder. Download them into `<models>/YuE2-VAE-RS/` and choose `vae_decoder` (`standard`, `rs_x3_v1`, `rs_x3_v2`) in the WebUI advanced settings, the ComfyUI model loader or the API; `standard` stays the default and is unchanged. Files are checked against pinned SHA-256 values when a job starts and again before decoding; float16, partial or swapped copies are refused with a reason.
 
 The standalone v1.5 studio uses one CPython 3.12.10 runtime for music, transcription, Seed-VC, RVC, YuE2 style training and optional GGUF. Its project workspace and content-addressed asset library connect source songs, stems, lyrics, scores, generated versions, voices and trained models. YuE2 AR LoRA training uses immutable train/validation snapshots, pinned Mothersuperior v4 companion resources, loss tracking, resumable checkpoints and an in-page audio preview. Version 1.4.11 samples reproducible 768-token semantic windows (about 30 seconds) from complete songs, while validation checks fixed start, middle and end windows with song-disjoint groups. Trained adapters are currently enabled only for the validated direct-generation mode. The updater migrates legacy runtimes and rolls back a failed startup.
 
