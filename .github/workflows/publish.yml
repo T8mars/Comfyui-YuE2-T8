@@ -92,10 +92,13 @@ jobs:
               output.write(f"exists={'true' if exists else 'false'}\n")
           print(f"Registry version {version}: {'already exists' if exists else 'ready to publish'}")
           PY
+      - name: Keep UTF-8 paths in the Registry file list
+        run: git config --local core.quotepath false
       - name: Publish custom node
         if: steps.registry.outputs.exists != 'true'
         uses: Comfy-Org/publish-node-action@d2366e7abb6ab16f3bb03e3520ae25c8cf749bc9
         with:
+          skip_checkout: 'true'
           personal_access_token: ${{ secrets.REGISTRY_ACCESS_TOKEN }}
       - name: Verify Registry accepted the version
         shell: bash

@@ -39,9 +39,11 @@ Get-FileHash .\Yue2-T8-Onekey-v1.5.4-Windows-NVIDIA.rar -Algorithm SHA256
 
 ## 中文说明
 
-### 1.7.3 · RS-TW、VAE-RS x3 与纯器乐作谱
+### 1.7.4 · Registry 安装修复与 RS-TW 生成
 
-[下载节点代码](https://github.com/T8mars/Comfyui-YuE2-T8/releases/download/v1.7.3/Comfyui-YuE2-T8-v1.7.3-code.zip) · [模型放置路径](#模型放置路径)
+[下载节点代码](https://github.com/T8mars/Comfyui-YuE2-T8/releases/download/v1.7.4/Comfyui-YuE2-T8-v1.7.4-code.zip) · [模型放置路径](#模型放置路径)
+
+通过节点管理器安装后，如果缺少中文工作流或提示 MuLaCover 推理源码不完整，请在 Registry 审核通过后更新到 1.7.4，或直接使用上方代码包。GitHub 版 1.7.3 已包含这些文件。
 
 请同步更新 ComfyUI 中实际加载的节点与配套 YuE2 服务，更新后重启两者。旧工作流沿用原版 3B 和标准解码器，无需重新下载权重。
 
@@ -525,9 +527,11 @@ GitHub 的 `*-code.zip` 是自动更新用代码包，不含模型和 Python；�
 
 ## English
 
-### 1.7.3 · RS-TW, VAE-RS x3 and instrumental scores
+### 1.7.4 · Registry installation fixes and RS-TW generation
 
-[Download the node code](https://github.com/T8mars/Comfyui-YuE2-T8/releases/download/v1.7.3/Comfyui-YuE2-T8-v1.7.3-code.zip). Update the installed ComfyUI node and the matching YuE2 service together, then restart both. Existing workflows keep the original 3B and standard decoder.
+[Download the node code](https://github.com/T8mars/Comfyui-YuE2-T8/releases/download/v1.7.4/Comfyui-YuE2-T8-v1.7.4-code.zip). Update the installed ComfyUI node and the matching YuE2 service together, then restart both. Existing workflows keep the original 3B and standard decoder.
+
+If a Manager install lacks Chinese workflows or reports missing MuLaCover source files, install 1.7.4 after Registry approval or use the code ZIP above. The GitHub 1.7.3 ZIP already contains these files.
 
 - **Backbone**. Set `yue2_model` to `YuE2-3B-RS-TW-2.0x0.75` for generation. Keep plans and style LoRAs from the original 3B with their original backbone.
 - **Decoder**. Keep the original VAE installed. Download the optional weights separately and select `rs_x3_v1` or `rs_x3_v2` in `vae_decoder`. The x3 decoders use FP32 and may need more VRAM and time.

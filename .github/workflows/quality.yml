@@ -20,6 +20,14 @@ jobs:
         with:
           python-version: "3.12"
           cache: pip
+      - name: Check the Comfy Registry archive
+        run: |
+          python -m venv "$RUNNER_TEMP/registry"
+          "$RUNNER_TEMP/registry/bin/python" -m pip install comfy-cli==1.33.0
+          git config --local core.quotepath false
+          "$RUNNER_TEMP/registry/bin/comfy" --skip-prompt --no-enable-telemetry node pack
+          python tests/check_registry_archive.py node.zip
+          mv node.zip "$RUNNER_TEMP/yue2-registry.zip"
       - name: Install test dependencies
         run: |
           python -m pip install --upgrade pip

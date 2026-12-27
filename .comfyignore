@@ -7,7 +7,8 @@ vendor/seed-vc/campplus_cn_common.bin
 YuE2-T8.exe
 settings.json
 runtime/
-models/
+# The nested MuLaCover and torchtune models/ packages contain Python source.
+/models/
 downloads/
 cache/
 outputs/
@@ -18,6 +19,12 @@ server.json
 service.lock
 retention.json
 userdata/
+roadmap.md
+*.safetensors
+*.ckpt
+*.onnx
+*.pth
+*.pt
 *.gguf
 *.zip
 *.sha256
