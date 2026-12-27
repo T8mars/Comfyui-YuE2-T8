@@ -784,6 +784,10 @@ def assert_optional_backbone_and_decoder(browser, url: str) -> None:
         expect(page.locator(f'#training-form [data-yue2-model] option[value="{tw}"]')).to_have_count(0)
         expect(page.locator("#training-form [data-yue2-model]")).to_have_count(1)
         expect(decoder).to_have_value("standard")
+        instrumental = form.locator('input[name="instrumental"]')
+        expect(instrumental).not_to_be_checked()
+        instrumental.check()
+        assert not form.locator('textarea[name="lyrics"]').evaluate("field => field.required")
         backbone.select_option(tw)
         form.locator("details.advanced > summary").click()
         decoder.select_option("rs_x3_v2")
@@ -800,6 +804,7 @@ def assert_optional_backbone_and_decoder(browser, url: str) -> None:
         assert payload["kind"] == "generate"
         assert payload["request"]["yue2_model"] == tw
         assert payload["request"]["vae_decoder"] == "rs_x3_v2"
+        assert payload["request"]["instrumental"] == "on"
     finally:
         page.close()
 

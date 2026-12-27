@@ -177,6 +177,11 @@ class YuE2ModelLoader:
         return (handle, json.dumps(status, ensure_ascii=False))
 
 
+def _instrumental_input():
+    return ("BOOLEAN", {"default": False, "label_on": "纯器乐", "label_off": "演唱",
+                        "tooltip": "纯器乐会忽略歌词，自动作谱时尽量把主旋律交给乐器。不会改写传入的 ABC，仍可能出现人声。"})
+
+
 class YuE2GenerateSong:
     @classmethod
     def INPUT_TYPES(cls):
@@ -195,6 +200,7 @@ class YuE2GenerateSong:
             "trained_style_model": ("YUE2_STYLE_MODEL",),
             "max_seconds": ("INT", {"default": 0, "min": 0, "max": 360, "step": 1,
                                     "tooltip": "歌曲时长上限（秒）。0 沿用模型默认值。短歌可降低缓存占用，到达上限会截断。"}),
+            "instrumental": _instrumental_input(),
         }}
     RETURN_TYPES = ("AUDIO", "YUE2_RESULT", "STRING", "STRING")
     RETURN_NAMES = ("audio", "result", "metadata", "output_directory")
@@ -202,11 +208,14 @@ class YuE2GenerateSong:
     CATEGORY = CATEGORY
 
     def generate(self, model, style, lyrics, cot, seed, cfg_scale, candidates, abc="",
-                 style_model=NONE_CHOICE, style_model_scale=0.4, trained_style_model=None, max_seconds=0):
+                 style_model=NONE_CHOICE, style_model_scale=0.4, trained_style_model=None, max_seconds=0,
+                 instrumental=False):
         if cot == "off" and abc.strip():
             raise ValueError("off 模式不能输入 ABC")
         payload = {**base_request(model), "style": style, "lyrics": lyrics, "cot": cot,
                    "seed": int(seed), "cfg_scale": float(cfg_scale), "candidates": int(candidates)}
+        if instrumental is True:
+            payload.update(instrumental=True, lyrics="")
         if type(max_seconds) is not int or not 0 <= max_seconds <= 360:
             raise ValueError("歌曲时长上限必须是 0 到 360 的整数")
         if max_seconds:
@@ -240,16 +249,19 @@ class YuE2PlanSong:
             "lyrics": ("STRING", {"multiline": True}),
             "cot": (["full", "melody"], {"default": "full"}),
             "seed": ("INT", {"default": 831001, "min": 0, "max": 0x7fffffffffffffff}),
-        }, "optional": {"abc": ("STRING", {"multiline": True, "default": ""})}}
+        }, "optional": {"abc": ("STRING", {"multiline": True, "default": ""}),
+                        "instrumental": _instrumental_input()}}
     RETURN_TYPES = ("YUE2_PLAN", "STRING", "STRING")
     RETURN_NAMES = ("plan", "abc", "metadata")
     FUNCTION = "plan"
     CATEGORY = CATEGORY
 
-    def plan(self, model, style, lyrics, cot, seed, abc=""):
+    def plan(self, model, style, lyrics, cot, seed, abc="", instrumental=False):
         payload = {**base_request(model), "style": style, "lyrics": lyrics, "cot": cot, "seed": int(seed)}
         if abc.strip():
             payload["abc"] = abc
+        if instrumental is True:
+            payload.update(instrumental=True, lyrics="")
         status = client.run("plan", payload)
         handle = {"job_id": status["id"], "model": model, **status["result"]}
         return (handle, status["result"].get("abc") or "", json.dumps(status, ensure_ascii=False))

@@ -49,6 +49,25 @@ class ComfyTrainingNodes(unittest.TestCase):
                                       f"4.6B v2 · 第 120 步 · 试听 [{other}]", f"旧模型 [{third}]"])
         self.assertEqual(self.nodes._selected_id(choices[1], "歌曲风格模型"), self.ident)
 
+    def test_instrumental_is_opt_in_and_appended_after_legacy_widgets(self):
+        complete = {"id": "job", "result": {"audio": "song.wav", "artifact_dir": "artifacts"}}
+        for module in (self.nodes, load_nodes("comfyui_nodes/nodes.py")):
+            with patch.object(module.client, "run", return_value=complete) as run, \
+                    patch.object(module, "audio_value", return_value="audio"), \
+                    patch.object(module, "style_model_choices", return_value=[module.NONE_CHOICE]):
+                for cls, args in ((module.YuE2GenerateSong, (1, 1)), (module.YuE2PlanSong, ())):
+                    schema = cls.INPUT_TYPES()["optional"]
+                    self.assertEqual(list(schema)[-1], "instrumental")
+                    self.assertFalse(schema["instrumental"][1]["default"])
+                    call = getattr(cls(), cls.FUNCTION)
+                    call(self.model, "piano", "verse", "melody", 8, *args)
+                    self.assertNotIn("instrumental", run.call_args.args[1])
+                    self.assertEqual(run.call_args.args[1]["lyrics"], "verse")
+                    call(self.model, "piano", "verse", "melody", 8, *args, abc="my score", instrumental=True)
+                    payload = run.call_args.args[1]
+                    self.assertIs(payload["instrumental"], True)
+                    self.assertEqual((payload["lyrics"], payload["abc"]), ("", "my score"))
+
     def test_lora_handle_and_strength_reach_generation(self):
         complete = {"id": "job", "result": {"audio": "song.wav", "artifact_dir": "artifacts"}}
         with patch.object(self.nodes.client, "run", return_value=complete) as run, \
