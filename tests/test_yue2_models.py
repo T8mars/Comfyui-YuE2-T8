@@ -250,7 +250,7 @@ class NodeTests(unittest.TestCase):
         cases += [(values[:6] + [model, decoder], model, decoder)
                   for values in (ftw, stock) for model in ym.DEPTH for decoder in nodes.VAE_DECODERS]
         ready = {"capabilities": {"generation": True}, "models": {"model": True, "vae": True},
-                 "vae_decoders": {"rs_x3_v1": True, "rs_x3_v2": True},
+                 "vae_decoders": {name: True for name in nodes.VAE_DECODERS[1:]},
                  "yue2_models": {name: {"ready": True, "layers": layers} for name, layers in ym.DEPTH.items()}}
         for values, backbone, decoder in cases:
             with self.subTest(values=values), patch.object(nodes.client, "ensure_service", return_value={"ready": ready}):

@@ -20,6 +20,11 @@ Viktor Zhuromskyy (https://github.com/igrbible/Ruach_Studio), Apache-2.0; its `L
 included; they are adaptations of m-a-p's YuE2-Vae under CC BY-NC 4.0 (credit YuE2, m-a-p and Ruach Studio):
 https://huggingface.co/goldhub/YuE2-RS-Finetunes/tree/main/VAE-RS, DOI 10.5281/zenodo.24167962.
 
+The optional 256 chain in `vendor/yue2_vae_rs256` is adapted from the same authors' `yue2_vae_rs256.py`, Apache-2.0.
+Its `LICENSE`, `NOTICE` and `UPSTREAM.json` (source revision and SHA-256) are kept beside it, and the file says what
+changed. The U1 and D256 weights are not included; they are adaptations of m-a-p's YuE2-Vae under CC BY-NC 4.0
+(credit YuE2, m-a-p and Ruach Studio): https://huggingface.co/goldhub/YuE2-VAE-RS-x3/tree/main/VAE-RS.
+
 Reference-voice support also uses the following upstream projects and models:
 
 - Seed-VC source, Copyright (c) Plachtaa and contributors, GPL-3.0. The vendored

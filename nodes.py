@@ -69,7 +69,7 @@ def _selected_id(value: str, label: str) -> str:
     return match.group(1)
 
 
-VAE_DECODERS = ["standard", "rs_x3_v1", "rs_x3_v2"]
+VAE_DECODERS = ["standard", "rs_x3_v1", "rs_x3_v2", "rs_256_v1"]
 
 
 def base_request(model: dict) -> dict:
@@ -169,6 +169,9 @@ class YuE2ModelLoader:
             if vae_decoder not in VAE_DECODERS:
                 raise ValueError("音频解码器必须是 " + "、".join(VAE_DECODERS))
             if not ready.get("vae_decoders", {}).get(vae_decoder):
+                if vae_decoder == "rs_256_v1":
+                    raise RuntimeError(f"未找到音频解码器 {vae_decoder}：请下载 U1 和 D256 两个文件到模型库的 YuE2-VAE-RS-256 文件夹"
+                                       "（https://huggingface.co/goldhub/YuE2-VAE-RS-x3/tree/main/VAE-RS）")
                 raise RuntimeError(f"未找到音频解码器 {vae_decoder}：请下载 YuE2-VAE-RS 解码器到模型库的 YuE2-VAE-RS 文件夹"
                                    "（https://huggingface.co/goldhub/YuE2-RS-Finetunes/tree/main/VAE-RS）")
             handle["vae_decoder"] = vae_decoder

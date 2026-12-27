@@ -14,7 +14,8 @@ def check(archive: Path) -> None:
         if not name.startswith(("tests/", ".github/"))
         and (name.endswith((".py", ".bat", ".ps1")) or name.startswith("workflows/"))
     }
-    required.update({"pyproject.toml", "LICENSE", "vendor/yue2_vae_rs/NOTICE", "vendor/yue2_vae_rs/LICENSE"})
+    required.update({"pyproject.toml", "LICENSE", "vendor/yue2_vae_rs/NOTICE", "vendor/yue2_vae_rs/LICENSE",
+                     "vendor/yue2_vae_rs256/NOTICE", "vendor/yue2_vae_rs256/LICENSE"})
     with zipfile.ZipFile(archive) as package:
         if bad := package.testzip():
             raise SystemExit(f"Corrupt Registry entry: {bad}")

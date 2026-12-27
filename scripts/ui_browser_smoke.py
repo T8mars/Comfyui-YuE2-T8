@@ -790,6 +790,8 @@ def assert_optional_backbone_and_decoder(browser, url: str) -> None:
         assert not form.locator('textarea[name="lyrics"]').evaluate("field => field.required")
         backbone.select_option(tw)
         form.locator("details.advanced > summary").click()
+        decoder.select_option("rs_256_v1")
+        expect(decoder.locator("option:checked")).to_contain_text("未就绪")
         decoder.select_option("rs_x3_v2")
         expect(decoder.locator("option:checked")).to_contain_text("未就绪")
         # Refresh while the non-default selections are active.
