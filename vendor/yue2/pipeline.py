@@ -173,8 +173,8 @@ class YuE2Pipeline:
         self.staged = layout == "staged"
         self.cpu_offload_enabled = use_cpu_offload(
             "gpu" if self.staged else layout, self.device, memory_budget_gib, physical, backend, quantization)
-        self.backbone_name = ("YuE2-RS-FTW-4.6B_v2" if self.model_dir.name == "YuE2-RS-FTW-4.6B_v2"
-                              else "YuE2-3B")
+        self.backbone_name = (self.model_dir.name if self.model_dir.name in
+                              {"YuE2-RS-FTW-4.6B_v2", "YuE2-3B-RS-TW-2.0x0.75"} else "YuE2-3B")
         self.model_transform = None
         if self.cpu_offload_enabled:
             self.backend = "torch-eager"

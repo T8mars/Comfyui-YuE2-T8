@@ -58,7 +58,7 @@ def upstream_path(root: Path | None = None) -> Path:
 def model_paths(root: Path | None = None, *, strict: bool = True, yue2_model: str = yue2_models.DEFAULT) -> dict[str, Path]:
     models = model_directory((root or ROOT).resolve(), strict=strict)
     name = yue2_models.selected({"yue2_model": yue2_model})
-    if strict and name == yue2_models.FTW:
+    if strict and name in yue2_models.STANDALONE:
         yue2_models.inspect_files(models, name)
     return {
         "model": models / name,

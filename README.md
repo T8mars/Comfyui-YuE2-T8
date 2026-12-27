@@ -85,6 +85,8 @@ models/
 
 可在程序根目录执行 `runtime\python.exe scripts\verify_models.py --root . --yue2-model YuE2-RS-FTW-4.6B_v2` 核对底模与 VAE。新权重为 9,274,907,648 字节。首次使用会校验文件，机械硬盘读取大模型需要时间。
 
+**可选 3B 合并权重**　[RS-TW 2.0 × 0.75](https://huggingface.co/goldhub/YuE2-RS-Finetunes/tree/1543b79caff4c7b9a951ec9dbd07f91cc2d84abc) 是 Ruach Studio 在 YuE2-3B 上微调后合并的 BF16 权重，同为 28 层，首期只用于生成，不接受原版 3B 的计划、中间文件和风格 LoRA。在模型库新建 `YuE2-3B-RS-TW-2.0x0.75` 文件夹，放入该固定版本的 [`YuE2-3B-RS-TW-2.0x0.75-BF16.safetensors`](https://huggingface.co/goldhub/YuE2-RS-Finetunes/resolve/1543b79caff4c7b9a951ec9dbd07f91cc2d84abc/YuE2-3B-RS-TW-2.0x0.75-BF16.safetensors)（改名为 `model.safetensors`，7,261,442,488 字节）、`config.json`、`qwen.tiktoken` 和 `yue2_generation_config.json`，再将 `yue2_model` 选为 `YuE2-3B-RS-TW-2.0x0.75`。不要替换 `YuE2-3B` 文件夹里的文件。许可为 CC BY-NC-SA 4.0。
+
 **短歌试听**　歌曲创作的「高级设置」中可以填写歌曲时长上限（秒）。0 沿用模型默认值。短歌可先试 90 秒，减少预留的显存。歌曲可以提前结束，到达上限会截断，制作完整歌曲时请留足时间。 ComfyUI 的 YuE2GenerateSong 节点对应参数为 `max_seconds`。
 
 **试听对比**　固定种子、歌词和曲风，比较强度 0（底模）、0.4 与 1.0。留意漏唱、额外歌词和意外重复，也要听完整结尾。验证损失最低的检查点用作默认候选，试听后再选适合歌曲的强度。
@@ -509,6 +511,8 @@ Update the ComfyUI node and its YuE2 service together, then restart both. Keep e
 Existing workflows default to **YuE2-3B**. Open [07 · 4.6B v2 song](workflows/07_4.6B_v2_song.json) or set `yue2_model` on `YuE2ModelLoader`. Connect the same handle throughout a generation chain.
 
 Download the [4.6B v2 BF16 directory](https://huggingface.co/t8star/YuE2-RS-FTW-4.6B_v2-Comfy/tree/main). Save the contents to `YuE2-RS-FTW-4.6B_v2/` beside [`YuE2-Vae/`](https://huggingface.co/t8star/YuE2-Comfy/tree/main/YuE2-Vae) in the model library. Omit the `-Comfy` suffix from the local folder name. Use the root BF16 `model.safetensors`, configuration files, `qwen.tiktoken` and `weights_manifest.json`. Keep the original bundle manifest. The code update excludes model weights. Single-file ComfyUI, INT8 and GGUF variants require other loaders.
+
+An optional 3B merge, [RS-TW 2.0 × 0.75](https://huggingface.co/goldhub/YuE2-RS-Finetunes/tree/1543b79caff4c7b9a951ec9dbd07f91cc2d84abc) by Ruach Studio, is a separate 28-layer backbone for generation only. Plans, intermediate files and style LoRAs made with the stock 3B are refused. Create `YuE2-3B-RS-TW-2.0x0.75/` in the model library and add four files from that fixed revision: [`YuE2-3B-RS-TW-2.0x0.75-BF16.safetensors`](https://huggingface.co/goldhub/YuE2-RS-Finetunes/resolve/1543b79caff4c7b9a951ec9dbd07f91cc2d84abc/YuE2-3B-RS-TW-2.0x0.75-BF16.safetensors) renamed to `model.safetensors`, `config.json`, `qwen.tiktoken` and `yue2_generation_config.json`. Then set `yue2_model` to `YuE2-3B-RS-TW-2.0x0.75`. Leave the `YuE2-3B` folder as it is. The weights are CC BY-NC-SA 4.0.
 
 Use `auto` for available GPU memory. The CPU offload fallback is slower. Choose the training backbone before taking a dataset snapshot. Use a matching style LoRA with `cot=off`. The 38-layer release uses its native acoustic layers. To compare models, reuse the ABC text in a new job. Plans, intermediate files and training checkpoints are model-specific.
 

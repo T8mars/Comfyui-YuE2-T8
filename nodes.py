@@ -10,7 +10,7 @@ from . import client
 
 CATEGORY = "YuE2 音乐"
 NONE_CHOICE = "不使用"
-BACKBONES = ["YuE2-3B", "YuE2-RS-FTW-4.6B_v2"]
+BACKBONES = ["YuE2-3B", "YuE2-RS-FTW-4.6B_v2", "YuE2-3B-RS-TW-2.0x0.75"]
 
 
 def _record_choices(path: str, key: str, *, empty: str, predicate=None) -> list[str]:
@@ -149,7 +149,7 @@ class YuE2ModelLoader:
             raise ValueError(f"不支持的 YuE2 底模 {yue2_model}")
         selected = ready.get("yue2_models", {}).get(yue2_model)
         if selected is None and yue2_model != BACKBONES[0]:
-            raise RuntimeError("当前服务不支持 4.6B v2，请更新 YuE2 节点和服务并核对端口")
+            raise RuntimeError(f"当前服务不支持 {yue2_model}，请更新 YuE2 节点和服务并核对端口")
         if selected is not None and not selected["ready"]:
             raise RuntimeError(selected["error"] or f"请检查 {yue2_model} 目录与 VAE")
         missing = [name for name in ("model", "vae") if not ready["models"].get(name)]

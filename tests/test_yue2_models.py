@@ -11,6 +11,7 @@ from app.yue2_app import artifacts, config, core_worker, yue2_models as ym
 from app.yue2_app.yue2_trainer import training_config
 
 FTW = {"yue2_model": ym.FTW}
+TW = {"yue2_model": ym.TW}
 
 
 class BackboneTests(unittest.TestCase):
@@ -88,10 +89,46 @@ class BackboneTests(unittest.TestCase):
         with self.assertRaises(ValueError):
             core_worker.check_plan(modern, FTW)
 
+    def test_same_depth_merge_is_a_separate_backbone(self):
+        """RS-TW and the stock 3B both have 28 layers and the same config, so only the identity tells them apart."""
+        self.assertEqual(ym.DEPTH[ym.TW], ym.DEPTH[ym.DEFAULT])
+        self.assertEqual(ym.CONFIG[ym.TW], ym.CONFIG[ym.DEFAULT])
+        self.assertNotEqual(ym.pin(ym.TW)["sha256"], ym.pin(ym.DEFAULT)["sha256"])
+        # Plans: from the other backbone, from before backbone selection, or renamed by hand.
+        def plan(weights, **change):
+            return SimpleNamespace(backbone={**core_worker.plan_identity(weights), **change})
+        core_worker.check_plan(plan(TW), TW)
+        core_worker.check_plan(plan({}), {})
+        for value, weights in ((plan({}), TW), (plan(TW), {}), (SimpleNamespace(backbone={}), TW),
+                               (plan({}, **TW), TW), (plan(TW, yue2_model=ym.DEFAULT), {})):
+            with self.subTest(plan=value.backbone, weights=weights), self.assertRaisesRegex(ValueError, "ABC"):
+                core_worker.check_plan(value, weights)
+        # Style LoRAs: the same cases, and the stock 3B acoustic companion.
+        def base(name, source=None):
+            return {"models": {name: {"sha256": ym.pin(source or name)["sha256"]}}}
+        ym.check_adapter(ym.TW, dict(TW, base=base(ym.TW)))
+        ym.check_adapter(ym.DEFAULT, {"base": base(ym.DEFAULT)})
+        for name, metadata in ((ym.TW, {}), (ym.TW, {"base": base(ym.DEFAULT)}), (ym.DEFAULT, dict(TW, base=base(ym.TW))),
+                               (ym.TW, dict(TW, base=base(ym.TW, ym.DEFAULT))), (ym.TW, dict(TW, base=base(ym.DEFAULT))),
+                               (ym.DEFAULT, {"base": base(ym.DEFAULT, ym.TW)}), (ym.TW, dict(TW, nar_companion_sha256="3b"))):
+            with self.subTest(name=name, metadata=metadata), self.assertRaises(ValueError):
+                ym.check_adapter(name, metadata)
+        # Weights copied into the other folder never pass as that backbone.
+        def record(model):
+            return {"files": {"model.safetensors": {"sha256": ym.pin(model)["sha256"]}}}
+        with tempfile.TemporaryDirectory() as tmp:
+            manifest = artifacts.generation_provenance(Path(tmp), dict(TW, mot=record(ym.TW), vae=record(ym.VAE)))
+            self.assertEqual(manifest["bundle"], ym.TW_PIN["source"])
+            self.assertEqual(set(manifest["models"]), {ym.TW, ym.VAE})
+            with self.assertRaisesRegex(ValueError, "SHA-256"):
+                artifacts.generation_provenance(Path(tmp), dict(TW, mot=record(ym.DEFAULT), vae=record(ym.VAE)))
+        with self.assertRaisesRegex(ValueError, "首期只用于生成"):
+            training_config(TW)
+
     def test_zero_scale_never_changes_either_tower(self):
         import sys
         from unittest.mock import Mock
-        for name in (ym.DEFAULT, ym.FTW):
+        for name in ym.DEPTH:
             meta = {"model_type": "yue2_ar_lora", "yue2_model": name, "supported_cot": ["off"]}
             library = Mock()
             library.get_asset.return_value = {"kind": "model", "metadata": meta}
@@ -158,7 +195,7 @@ class NodeTests(unittest.TestCase):
             self.assertEqual((root / name).read_bytes(), (root / "comfyui_nodes" / name).read_bytes())
         schema = nodes.YuE2ModelLoader.INPUT_TYPES()["optional"]
         self.assertEqual(list(schema)[-2:], ["yue2_model", "vae_decoder"])
-        self.assertEqual(schema["yue2_model"][0], [ym.DEFAULT, ym.FTW])
+        self.assertEqual(schema["yue2_model"][0], [ym.DEFAULT, ym.FTW, ym.TW])
         for file in (root / "workflows").glob("*.json"):
             for item in json.loads(file.read_text("utf8"))["nodes"]:
                 if item["type"] == "YuE2ModelLoader":
@@ -181,7 +218,8 @@ class NodeTests(unittest.TestCase):
         stock, ftw = (next(values for name, values in graphs.items() if name.startswith(number)) for number in ("01", "07"))
         cases = [(values, ym.FTW if name.startswith("07") else ym.DEFAULT, "standard") for name, values in graphs.items()]
         cases += [(stock[:length], ym.DEFAULT, "standard") for length in (3, 6)]  # 3B graphs saved before yue2_model
-        cases += [(ftw + ["rs_x3_v1"], ym.FTW, "rs_x3_v1"), (stock + ["rs_x3_v2"], ym.DEFAULT, "rs_x3_v2")]
+        cases += [(values[:6] + [model, decoder], model, decoder)
+                  for values in (ftw, stock) for model in ym.DEPTH for decoder in nodes.VAE_DECODERS]
         ready = {"capabilities": {"generation": True}, "models": {"model": True, "vae": True},
                  "vae_decoders": {"rs_x3_v1": True, "rs_x3_v2": True},
                  "yue2_models": {name: {"ready": True, "layers": layers} for name, layers in ym.DEPTH.items()}}

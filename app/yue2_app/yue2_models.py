@@ -10,8 +10,9 @@ from .settings import model_directory
 
 DEFAULT = "YuE2-3B"
 FTW = "YuE2-RS-FTW-4.6B_v2"
+TW = "YuE2-3B-RS-TW-2.0x0.75"
 VAE = "YuE2-Vae"
-DEPTH = {DEFAULT: 28, FTW: 38}
+DEPTH = {DEFAULT: 28, FTW: 38, TW: 28}
 FTW_PIN = {
     "source": "goldhub/" + FTW,
     "revision": "989cd2a56cdf68c3c4eb0da0831c5e0cdafa1f59",
@@ -19,9 +20,20 @@ FTW_PIN = {
     "size": 9274907648,
     "sha256": "931726c912d105c115645e6428e49fd53b5c878eff212796212dd2e9ecceadca",
 }
+# A merge of fine-tuned weights into YuE2-3B: the same 28 layers and configuration files, different weights.
+TW_PIN = {
+    "source": "goldhub/YuE2-RS-Finetunes",
+    "revision": "1543b79caff4c7b9a951ec9dbd07f91cc2d84abc",
+    "file": TW + "/model.safetensors",
+    "size": 7261442488,
+    "sha256": "b15e9960634884079ba74093d7e82fd0d5e3c8e9995c1e12206bf818dac508d3",
+}
+# Backbones outside the original bundle carry their own identity.
+STANDALONE = {FTW: FTW_PIN, TW: TW_PIN}
 CONFIG = {
     DEFAULT: "ad3477bbef890bf98ae196c1e4b44779494a6231c4ab66f32708eabadf265329",
     FTW: "8661be8f01a6b4a62de1cf14e6c29d322d1e58f916487041a74446d41955b716",
+    TW: "ad3477bbef890bf98ae196c1e4b44779494a6231c4ab66f32708eabadf265329",
     VAE: "f0191bb9694009956de44e0c361a6f1334760be4c8f848e599bde242a54a0970",
 }
 VOCAB = "b2b1b8dfb5cc5f024bafc373121c6aba3f66f9a5a0269e243470a1de16a33186"
@@ -31,18 +43,18 @@ PRESET = "203830cebde6e3644eb291925362990d198e66c3b6006cd11f1aaa21904bcc61"
 def selected(request: dict) -> str:
     name = request.get("yue2_model", DEFAULT)
     if not isinstance(name, str) or name not in DEPTH:
-        raise ValueError("无效的 YuE2 底模，请选择 YuE2-3B 或 YuE2-RS-FTW-4.6B_v2")
+        raise ValueError("无效的 YuE2 底模，请选择 " + "、".join(DEPTH))
     return name
 
 
 def pin(name: str) -> dict:
-    return FTW_PIN if name == FTW else PINNED_MODELS[name]
+    return STANDALONE[name] if name in STANDALONE else PINNED_MODELS[name]
 
 
 def provenance(root: Path, name: str, *, vae: bool) -> dict:
-    """Allow a standalone FTW + VAE. Never weaken a supplied bundle manifest."""
+    """Allow a standalone backbone + VAE. Never weaken a supplied bundle manifest."""
     manifest_path = model_directory(root.resolve(), strict=True) / "MODEL_MANIFEST.json"
-    keys = ([name] if name != FTW else []) + ([VAE] if vae else [])
+    keys = ([name] if name not in STANDALONE else []) + ([VAE] if vae else [])
     if manifest_path.exists() or name == DEFAULT:
         manifest = json.loads(manifest_path.read_text(encoding="utf-8-sig"))
         if not isinstance(manifest, dict):
@@ -50,9 +62,9 @@ def provenance(root: Path, name: str, *, vae: bool) -> dict:
         models = pinned_entries(manifest, keys) if keys else {}
     else:
         models = {k: pin(k).copy() for k in keys}
-    if name == FTW:
-        models[FTW] = FTW_PIN.copy()
-    return {"bundle": "t8star/YuE2-Comfy" if name == DEFAULT else FTW_PIN["source"], "models": models}
+    if name in STANDALONE:
+        models[name] = STANDALONE[name].copy()
+    return {"bundle": "t8star/YuE2-Comfy" if name == DEFAULT else pin(name)["source"], "models": models}
 
 
 @lru_cache(maxsize=64)
@@ -145,5 +157,5 @@ def check_adapter(name: str, metadata: dict) -> None:
     entry = models.get(name) if isinstance(models, dict) else None
     if base is not None and (not isinstance(entry, dict) or entry.get("sha256") != pin(name)["sha256"]):
         raise ValueError(f"LoRA 与 {name} 权重指纹不一致")
-    if name == FTW and metadata.get("nar_companion_sha256"):
-        raise ValueError("4.6B v2 不能使用原 3B 的 28 层声学权重")
+    if name != DEFAULT and metadata.get("nar_companion_sha256"):
+        raise ValueError(f"{name} 不能使用原 3B 的声学配套权重")

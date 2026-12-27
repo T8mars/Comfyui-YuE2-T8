@@ -158,15 +158,15 @@ def create_pipe(root: Path, request: dict):
         if (asset["metadata"].get("adapter_content_sha256") and
                 asset["metadata"]["adapter_content_sha256"] != expected_ar["content_sha256"]):
             raise ValueError("歌曲风格模型与训练记录不一致")
-        if name == yue2_models.FTW and expected_ar["metadata"].get("base") != yue2_models.provenance(root, name, vae=False):
-            raise ValueError("4.6B LoRA 缺少匹配的训练来源")
+        if name in yue2_models.STANDALONE and expected_ar["metadata"].get("base") != yue2_models.provenance(root, name, vae=False):
+            raise ValueError(f"{name} 的 LoRA 缺少匹配的训练来源")
         # A zero-strength A/B control must not install the 3B acoustic
         # companion either. It replaces input/output layers even at AR scale 0.
         if scale == 0:
             return pipe
         if name == yue2_models.DEFAULT and not nar.is_file():
             raise ValueError("这个风格模型需要 v4 NAR 配套资源，请先在训练工作台安装")
-        expected_nar = None if name == yue2_models.FTW else {"sha256": file_sha256(nar), "bytes": nar.stat().st_size, "rank": 32,
+        expected_nar = None if name in yue2_models.STANDALONE else {"sha256": file_sha256(nar), "bytes": nar.stat().st_size, "rank": 32,
                         "merged_linears": 196, "io_replaced": True,
                         "scaling_convention": "weight_plus_scale_times_B_matmul_A"}
         if expected_nar:
