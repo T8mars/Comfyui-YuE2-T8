@@ -23,7 +23,7 @@ from .artifacts import (
 from . import instrumental, yue2_models
 from .config import model_paths, upstream_path
 from .io import atomic_json, within
-from .vae_decoders import STANDARD, resolve as resolve_vae_decoder
+from .vae_decoders import STANDARD, record as vae_decoder_record, resolve as resolve_vae_decoder
 from .worker_common import JobContext, configure_environment
 
 
@@ -55,7 +55,7 @@ def vae_core_frames_for(request: dict, physical_memory_gib: float | None = None)
             physical_memory_gib = budget
     effective_memory_gib = min(float(physical_memory_gib), budget)
     if effective_memory_gib <= 12 and request.get("vae_decoder") not in (None, STANDARD):
-        # VAE-RS x3 reads 60 frames on each side of a tile, so a 128 core already decodes 248 frames.
+        # VAE-RS x3 reads 60 frames on each side of a tile and the 256 chain 64, so a 128 core already decodes 248 or 256.
         return 128
     if request.get("model_loading", "auto") == "cpu-offload" or (request.get("model_loading", "auto") == "auto" and effective_memory_gib <= 12):
         return 128
@@ -557,8 +557,7 @@ def decoder_record(pipe) -> dict:
     decoder = getattr(pipe, "vae_decoder", None)
     if not isinstance(decoder, dict):
         return {}
-    return {"vae_decoder": {key: decoder[key] for key in ("release", "file", "bytes", "sha256", "source", "revision")},
-            "vae_halo_frames": decoder["halo_frames"]}
+    return {"vae_decoder": vae_decoder_record(decoder), "vae_halo_frames": decoder["halo_frames"]}
 
 
 def run_decode(root: Path, ctx: JobContext, request: dict) -> dict:

@@ -82,6 +82,8 @@ def build(output):
                          "app/yue2_app/instrumental.py", "app/yue2_app/vae_decoders.py",
                          "vendor/yue2_vae_rs/yue2_vae_rs.py",
                          "vendor/yue2_vae_rs/NOTICE", "vendor/yue2_vae_rs/LICENSE",
+                         "vendor/yue2_vae_rs256/yue2_vae_rs256.py",
+                         "vendor/yue2_vae_rs256/NOTICE", "vendor/yue2_vae_rs256/LICENSE",
                          "app/web/training_cleanup.js", "app/yue2_app/training_cleanup.py",
                          "app/web/vendor/bootstrap-icons.css",
                          "app/web/vendor/fonts/bootstrap-icons.woff2",

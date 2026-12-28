@@ -1,0 +1,14 @@
+{
+  "repository": "https://huggingface.co/goldhub/YuE2-VAE-RS-x3",
+  "revision": "4078932ea3ac00bebd8b70121b067462a397cb6d",
+  "path": "VAE-RS/kit",
+  "license": "Apache-2.0",
+  "adapted_from": {
+    "yue2_vae_rs256.py": "d02b6a1d8e224ef7d17b521ddaf6b163de4753eaa09e23157e8a47636bfa3545"
+  },
+  "files": {
+    "LICENSE": "c71d239df91726fc519c6eb72d318ec65820627232b2f796219e87dcf35d0ab4",
+    "NOTICE": "6b5c4ff2823a055067c19020b161aaf666d4a535415dfb509a6e408e7315bea8"
+  },
+  "scope": "Decode-only adaptation of the 256 chain (U1, then D256); LICENSE and NOTICE are unmodified. Used only when the rs_256_v1 decoder is selected"
+}

@@ -11,3 +11,5 @@
 # Keep the upstream VAE kit byte-identical on Windows.
 vendor/yue2_vae_rs/LICENSE text eol=lf
 vendor/yue2_vae_rs/NOTICE text eol=lf
+vendor/yue2_vae_rs256/LICENSE text eol=lf
+vendor/yue2_vae_rs256/NOTICE text eol=lf

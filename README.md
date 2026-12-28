@@ -491,6 +491,17 @@ models/YuE2-VAE-RS/YuE2-VAE-RS-x3_v2.safetensors
 
 也接受同名的 `-full` 文件（标准编码器加该解码器）。歌曲创作“高级设置”的“音频解码器”、ComfyUI YuE2 模型加载节点的 `vae_decoder` 和 API 的 `vae_decoder`（`standard`、`rs_x3_v1`、`rs_x3_v2`）选择解码器；默认 `standard` 与以前完全相同。任务开始和解码前都按固定 SHA-256 校验文件，半精度、缺张量或放错版本的文件会说明原因后拒绝。x3 只以 float32 解码，关闭 TF32，分块两侧各读 60 帧上下文；解码更慢、占用更多显存。权重为 CC BY-NC 4.0（署名 YuE2、m-a-p 与 Ruach Studio），加载代码 `vendor/yue2_vae_rs` 为 Apache-2.0，DOI [10.5281/zenodo.24167962](https://doi.org/10.5281/zenodo.24167962)。
 
+#### 可选：YuE2-VAE-RS 256 解码链（U1 + D256）
+
+[256 解码链](https://huggingface.co/goldhub/YuE2-VAE-RS-x3)由两个文件组成：U1 把 25 Hz、64 通道的 YuE2 潜变量扩展为 50 Hz、128 通道，D256 再解码为 48 kHz 立体声。它适用于这里的每个底模，包括 4.6B v2。两个文件放在单独的文件夹，不放入 `MODEL_MANIFEST.json`，保留原版 VAE：
+
+```text
+models/YuE2-VAE-RS-256/YuE2-VAE-RS-U1_v1_165K.safetensors
+models/YuE2-VAE-RS-256/YuE2-VAE-RS-D256_v1_60K.safetensors
+```
+
+下载固定版本的 [U1](https://huggingface.co/goldhub/YuE2-VAE-RS-x3/resolve/4078932ea3ac00bebd8b70121b067462a397cb6d/VAE-RS/YuE2-VAE-RS-U1_v1_165K.safetensors)（39,327,328 字节）和 [D256](https://huggingface.co/goldhub/YuE2-VAE-RS-x3/resolve/4078932ea3ac00bebd8b70121b067462a397cb6d/VAE-RS/YuE2-VAE-RS-D256_v1_60K.safetensors)（813,032,752 字节），再将 `vae_decoder` 选为 `rs_256_v1`。缺少任何一个文件，或任何一个文件不完整，都显示未就绪。两个文件的 SHA-256 在任务开始和解码前各校验一次。U1 每次读取整首歌的潜变量；D256 分块解码，两侧各读 64 帧上下文，只以 float32 运行。12 GiB 及以下的显存预算自动使用 128 帧分块，解码约占 2.2 GiB 显存。耗时与 x3 相近，约为标准解码器的两倍。权重为 CC BY-NC 4.0（署名 YuE2、m-a-p 与 Ruach Studio），代码 `vendor/yue2_vae_rs256` 为 Apache-2.0。
+
 ### 社区训练示例
 
 [CSD Korean Female v1](https://huggingface.co/t8star/YuE2-Comfy/tree/main/Community-Models/CSD-Korean-Female-v1) 提供一个可导入的 RVC 歌声音色包、一个 YuE2 AR 风格 LoRA、固定 NAR 配套文件和三段试听。RVC 使用 46 段共 68.5 分钟录音训练 100 轮；YuE2 LoRA 完成 800 步，并按歌曲隔离验证集后选用第 200 步的最低验证损失检查点。新版完整整合包已预装这两个训练示例。
@@ -603,6 +614,8 @@ The node pack supports Chinese and English lyrics, editable ABC plans, multi-can
 The model root is shared by the WebUI, ComfyUI nodes and native MuLaCover nodes. For all optional features, keep the original model directories (`YuE2-3B`, `YuE2-Vae`, `MuLaCover`, `HeartCodec-oss`, `Qwen3-Embedding-0.6B`, `SymbolicTranscriptor`, `SheetSage2`, `MERT-v2-FullSong`, `Demucs`, `Seed-VC`, `RVC`, and `YuE2-training`) plus `MODEL_MANIFEST.json`, `VOICE_MODEL_MANIFEST.json` and `MULACOVER_MODEL_MANIFEST.json`. YuE2 style training also requires `YuE2-training/regularizer-safe-v1/codec.npy`, `offsets.npy` and `metadata.json`; the installer is pinned to the verified model commit that contains these files.
 
 Optional YuE2-VAE-RS x3 decoders (v1, v2, by Ruach Studio, CC BY-NC 4.0) decode the same latents with a larger decoder. Download them into `<models>/YuE2-VAE-RS/` and choose `vae_decoder` (`standard`, `rs_x3_v1`, `rs_x3_v2`) in the WebUI advanced settings, the ComfyUI model loader or the API; `standard` stays the default and is unchanged. Files are checked against pinned SHA-256 values when a job starts and again before decoding; float16, partial or swapped copies are refused with a reason.
+
+The optional [YuE2-VAE-RS 256 chain](https://huggingface.co/goldhub/YuE2-VAE-RS-x3) (Ruach Studio, CC BY-NC 4.0) is two files: U1 lifts the 64-channel latents at 25 Hz to 128 channels at 50 Hz, and D256 decodes them to 48 kHz stereo. It works with every backbone here, 4.6B v2 included. Download [U1](https://huggingface.co/goldhub/YuE2-VAE-RS-x3/resolve/4078932ea3ac00bebd8b70121b067462a397cb6d/VAE-RS/YuE2-VAE-RS-U1_v1_165K.safetensors) (39,327,328 bytes) and [D256](https://huggingface.co/goldhub/YuE2-VAE-RS-x3/resolve/4078932ea3ac00bebd8b70121b067462a397cb6d/VAE-RS/YuE2-VAE-RS-D256_v1_60K.safetensors) (813,032,752 bytes) into `<models>/YuE2-VAE-RS-256/`, keep the original VAE, and set `vae_decoder` to `rs_256_v1`. It is ready only when both files are whole, and both are checked against pinned SHA-256 values. Budgets of 12 GiB or less use 128-frame tiles, which need about 2.2 GiB of VRAM. It takes about as long as x3, twice the time of the standard decoder.
 
 The standalone v1.5 studio uses one CPython 3.12.10 runtime for music, transcription, Seed-VC, RVC, YuE2 style training and optional GGUF. Its project workspace and content-addressed asset library connect source songs, stems, lyrics, scores, generated versions, voices and trained models. YuE2 AR LoRA training uses immutable train/validation snapshots, pinned Mothersuperior v4 companion resources, loss tracking, resumable checkpoints and an in-page audio preview. Version 1.4.11 samples reproducible 768-token semantic windows (about 30 seconds) from complete songs, while validation checks fixed start, middle and end windows with song-disjoint groups. Trained adapters are currently enabled only for the validated direct-generation mode. The updater migrates legacy runtimes and rolls back a failed startup.
 

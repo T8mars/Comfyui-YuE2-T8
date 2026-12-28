@@ -381,11 +381,17 @@ class YuE2Pipeline:
             decoder = self.vae_decoder if vae is None else None
             if decoder is not None:
                 # Hash again at decode time: a file replaced after the job was verified is refused, never trusted.
-                path = Path(decoder["path"])
-                if path.is_symlink() or not path.is_file() or sha256_file(path) != decoder["sha256"]:
-                    raise ValueError(f"YuE2-VAE-RS decoder file changed after verification: {path}")
-                from yue2_vae_rs import load_decoder
-                model = load_decoder(path, device=self.device, allow_standard=False)
+                upscaler = decoder.get("upscaler")
+                for entry in filter(None, (upscaler, decoder)):
+                    path = Path(entry["path"])
+                    if path.is_symlink() or not path.is_file() or sha256_file(path) != entry["sha256"]:
+                        raise ValueError(f"YuE2-VAE-RS decoder file changed after verification: {path}")
+                if upscaler is None:
+                    from yue2_vae_rs import load_decoder
+                    model = load_decoder(path, device=self.device, allow_standard=False)
+                else:
+                    from yue2_vae_rs256 import load_chain
+                    model = load_chain(upscaler["path"], path, device=self.device)
             elif vae is not None:
                 model = YuE2VAE.from_pretrained(vae, decoder_only=True, device=self.device)
             else:
@@ -447,9 +453,13 @@ class YuE2Pipeline:
                 # Only a selected VAE-RS decoder adds keys, so standard request identities stay unchanged.
                 **({} if self.vae_decoder is None else {
                     "vae_halo_frames": int(self.vae_decoder["halo_frames"]), "decoder_release": self.vae_decoder["release"],
-                    "vae_decoder": {key: self.vae_decoder[key] for key in
-                                    ("release", "file", "bytes", "sha256", "source", "revision")
-                                    if key in self.vae_decoder}})}
+                    "vae_decoder": {**{key: self.vae_decoder[key] for key in
+                                       ("release", "file", "bytes", "sha256", "source", "revision")
+                                       if key in self.vae_decoder},
+                                    # The 256 chain is two files; both identify the request.
+                                    **({"upscaler": {key: self.vae_decoder["upscaler"][key] for key in
+                                                     ("file", "bytes", "sha256")}}
+                                       if "upscaler" in self.vae_decoder else {})}})}
 
     def __call__(self, style=None, lyrics=None, *, tags=None, abc_sampling=None,
                  semantic_sampling=None, cancelled=None, on_token=None, **kwargs):
