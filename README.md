@@ -4,6 +4,35 @@ Windows 本地创作工作台，集成 YuE2、ACE Music V1 Flash、MIDI 编辑�
 
 完整解压后双击 **T8 音乐工作室.exe**。首次使用请先读 [使用说明](使用说明.md)。代码更新包适用于本地版 v1.6.14、v2.0.0、v2.0.1、v2.0.2、v2.0.3、v2.0.4、v2.0.5、v2.0.6、v2.0.7、v2.0.8、v2.0.9、v2.0.10、v2.1.0、v2.1.1、v2.2.0、v2.2.1 和 v2.3.0。项目、音色和模型保留在原目录，运行前请停止旧服务。
 
+## 工作室实拍 · Studio preview
+
+| 歌曲创作 · Song editor | MIDI 编辑器 · Piano roll |
+| :--- | :--- |
+| [![在工作室选择 YuE2 4.6B v2，输入风格提示和中文歌词](https://raw.githubusercontent.com/T8mars/Comfyui-YuE2-T8/studio/.github/showcase/studio-yue2.png)](.github/showcase/studio-yue2.png) | [![导入下方 MIDI 后，钢琴卷帘显示四小节的 17 个旋律音符](https://raw.githubusercontent.com/T8mars/Comfyui-YuE2-T8/studio/.github/showcase/studio-midi.png)](.github/showcase/studio-midi.png) |
+| 在「生成引擎」切换 YuE2 或 ACE Flash。 | 导入[示例 MIDI](https://github.com/T8mars/Comfyui-YuE2-T8/raw/refs/heads/studio/.github/showcase/four-bars.mid)，选择旋律轨，点「试听」。 |
+
+## 听听生成效果 · Listen to the results
+
+| YuE2-3B · 纯器乐 | ACE Music Flash · 《末班电车》 |
+| :--- | :--- |
+| [![四小节的和弦、旋律和音频波形](https://raw.githubusercontent.com/T8mars/Comfyui-YuE2-T8/studio/.github/showcase/four-bars.gif)](https://github.com/T8mars/Comfyui-YuE2-T8/raw/refs/heads/studio/.github/showcase/four-bars.mp4) | [![同一段歌词的女声民谣和男声巴萨诺瓦改编对比](https://raw.githubusercontent.com/T8mars/Comfyui-ACE-Music-V1-Flash-T8/main/.github/showcase/last-tram.gif)](https://github.com/T8mars/Comfyui-ACE-Music-V1-Flash-T8/raw/refs/heads/main/.github/showcase/last-tram.mp4) |
+| **[▶ 有声 MP4 · 14 秒](https://github.com/T8mars/Comfyui-YuE2-T8/raw/refs/heads/studio/.github/showcase/four-bars.mp4)**　·　[ABC 乐谱](.github/showcase/four-bars.abc) | **[▶ 有声 MP4 · 22 秒](https://github.com/T8mars/Comfyui-ACE-Music-V1-Flash-T8/raw/refs/heads/main/.github/showcase/last-tram.mp4)**　·　[原曲与翻唱工作流](https://github.com/T8mars/Comfyui-ACE-Music-V1-Flash-T8/tree/main/tutorials) |
+
+左边的动画按 67 BPM 展示乐谱，视频里听到的是 YuE2 生成的音频。右边先播放 AI 女声原版，约 11 秒时切到男声改编。
+
+<details>
+<summary>查看 ACE 双 LoRA 和训练工作台 · Dual LoRAs and training</summary>
+
+**歌曲创作 → ACE Flash → ACE 参数与显存设置**　选好第一组 LoRA 后，可在「叠加声学 LoRA」中添加 DiT 权重。两个强度可以分别调整。
+
+![ACE 参数展开后的 LoRA、声学 LoRA 与强度选择](https://raw.githubusercontent.com/T8mars/Comfyui-YuE2-T8/studio/.github/showcase/studio-ace.png)
+
+**训练工作台 → ACE Flash**　选择训练目标并添加已获授权的录音。截图展示表单位置，具体参数请按素材和验证结果调整。
+
+![训练素材、Music 目标、步数、学习率和验证集设置](https://raw.githubusercontent.com/T8mars/Comfyui-YuE2-T8/studio/.github/showcase/studio-training.png)
+
+</details>
+
 ## 自动检查更新
 
 打开工作室后，首页右上角的状态卡会自动检查正式版，也可以点 **检查更新**。发现新版时按钮变为 **更新到 v…**。先保存编辑内容，等任务队列清空后再确认。工作室会下载并校验代码包、备份旧程序、在原端口重启并刷新页面。新版本启动检查失败时会尝试自动回退。网络不可用时仍可正常创作。
@@ -454,6 +483,13 @@ GitHub 的 `*-code.zip` 是自动更新用代码包，不含模型和 Python；�
 | YuE2 卸载/取消 | 查询或取消当前隔离 worker |
 
 ## English
+
+### T8 Music Studio · Screenshots and audio
+
+Open the [song editor](.github/showcase/studio-yue2.png) to switch between YuE2 and ACE Flash. The [ACE settings](.github/showcase/studio-ace.png) expose separate strengths for the main and acoustic LoRAs. Use the [training panel](.github/showcase/studio-training.png) to select a target and add authorized recordings.
+
+- **[YuE2 · four bars with audio, 14 s](https://github.com/T8mars/Comfyui-YuE2-T8/raw/refs/heads/studio/.github/showcase/four-bars.mp4)** — Import the [MIDI](https://github.com/T8mars/Comfyui-YuE2-T8/raw/refs/heads/studio/.github/showcase/four-bars.mid) into the [piano roll](.github/showcase/studio-midi.png) to inspect the melody. The video uses the generated audio. The editor uses its own preview synthesizer.
+- **[ACE Music · Last Tram, 22 s](https://github.com/T8mars/Comfyui-ACE-Music-V1-Flash-T8/raw/refs/heads/main/.github/showcase/last-tram.mp4)** — The AI-generated acoustic folk vocal switches to a bossa nova cover at about 11 seconds.
 
 YuE2 Music T8 integrates YuE2-3B full-song generation with ComfyUI and includes a standalone local WebUI. Its local scheduler runs models in isolated Python workers, so installing the node does not replace ComfyUI's Torch packages. Version 1.1.4 adds a configurable model directory and code-only GitHub Release update metadata.
 
