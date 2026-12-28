@@ -4,17 +4,30 @@
 
 本项目已收录于社区维护的双语项目清单 [awesome-YuE](https://github.com/RevolutionLA/awesome-YuE)，感谢其维护者整理 YuE / YuE2 生态资源。
 
-![YuE2 Music T8](icon.svg)
+## 先听四小节 · YuE2-3B
+
+[![YuE2 生成的纯器乐片段，播放线沿 E♭、B♭/D、Cm7、A♭ 四个和弦移动](https://raw.githubusercontent.com/T8mars/Comfyui-YuE2-T8/main/.github/showcase/four-bars.gif)](https://github.com/T8mars/Comfyui-YuE2-T8/raw/refs/heads/main/.github/showcase/four-bars.mp4)
+
+**[▶ 有声 MP4 · 14 秒](https://github.com/T8mars/Comfyui-YuE2-T8/raw/refs/heads/main/.github/showcase/four-bars.mp4)**　·　[ABC 乐谱](.github/showcase/four-bars.abc)　·　[下载 MIDI](https://github.com/T8mars/Comfyui-YuE2-T8/raw/refs/heads/main/.github/showcase/four-bars.mid)　·　[工作流 02 · 先计划再渲染](workflows/02_先计划再渲染.json)
+
+这是 YuE2-3B 生成的纯器乐开头。动画按 67 BPM 标出乐谱中的 17 个旋律音，底部波形来自生成音频。把 MIDI 导入工作室，可以分轨查看旋律和根据和弦标记配出的和弦。
+
+## ComfyUI 节点与独立整合包
+
+| [ComfyUI · 4.6B v2 歌曲生成](workflows/07_4.6B_v2歌曲生成.json) | [T8 音乐工作室 · 双引擎整合包](https://github.com/T8mars/Comfyui-YuE2-T8/tree/studio) |
+| :--- | :--- |
+| [![模型加载、歌曲生成和预览音频三个节点，右侧显示生成结果](https://raw.githubusercontent.com/T8mars/Comfyui-YuE2-T8/main/.github/showcase/comfyui-46.png)](.github/showcase/comfyui-46.png) | [![工作室的歌曲创作页，可选择 YuE2 底模、填写风格和歌词](https://raw.githubusercontent.com/T8mars/Comfyui-YuE2-T8/main/.github/showcase/studio-yue2.png)](.github/showcase/studio-yue2.png) |
+| 把 JSON 拖进画布，选择模型并填写歌词。运行后在右侧试听。 | 在「歌曲创作」选择 YuE2 或 ACE Flash。可在「训练工作台」管理训练。 |
 
 ## 完整版整合包
 
-完整版整合包：[夸克网盘下载](https://pan.quark.cn/s/264edb7e36bd) · [Hugging Face 下载 v1.5.4](https://huggingface.co/t8star/YuE2-Comfy/resolve/main/bundles/Yue2-T8-Onekey-v1.5.4-Windows-NVIDIA.rar?download=true) · [SHA-256](https://huggingface.co/t8star/YuE2-Comfy/resolve/main/bundles/Yue2-T8-Onekey-v1.5.4-Windows-NVIDIA.rar.sha256?download=true)
+完整版整合包：[夸克网盘下载](https://pan.quark.cn/s/264edb7e36bd) · [Hugging Face 旧版 v1.5.4](https://huggingface.co/t8star/YuE2-Comfy/resolve/main/bundles/Yue2-T8-Onekey-v1.5.4-Windows-NVIDIA.rar?download=true) · [SHA-256](https://huggingface.co/t8star/YuE2-Comfy/resolve/main/bundles/Yue2-T8-Onekey-v1.5.4-Windows-NVIDIA.rar.sha256?download=true)
 
-Windows / NVIDIA 完整包，包含运行环境与模型。完整解压后，双击 `YuE2-T8.exe` 即可启动；首次启动可通过页面“检查更新”安装最新的小型代码补丁。
+Windows / NVIDIA 完整包包含运行环境与模型。新版双引擎整合包完整解压后，双击 `T8 音乐工作室.exe`，也可运行 `整合包启动.bat`。上图展示的是双引擎版。以下启动文件和校验值适用于旧版 v1.5.4。
 
 建议解压到较短目录（例如 `E:\YuE2`）。v1.5.9 已缩短检查点临时路径，修复旧版嵌套翻唱任务在最终文件路径正常时仍超过 Windows 260 字符限制的问题；若安装目录本身过深，第三方组件的最终文件仍可能受到系统路径限制。
 
-如果 Windows 拦截 EXE，可双击 `启动本地整合包.bat`。下载后可在 PowerShell 校验完整包：
+旧版 v1.5.4 使用 `YuE2-T8.exe` 或 `启动本地整合包.bat`。可在 PowerShell 校验旧版压缩包。
 
 ```powershell
 Get-FileHash .\Yue2-T8-Onekey-v1.5.4-Windows-NVIDIA.rar -Algorithm SHA256
@@ -526,6 +539,17 @@ GitHub 的 `*-code.zip` 是自动更新用代码包，不含模型和 Python；�
 | YuE2 卸载/取消 | 查询或取消当前隔离 worker |
 
 ## English
+
+### Watch and listen
+
+**[▶ YuE2-3B instrumental · 14 seconds](https://github.com/T8mars/Comfyui-YuE2-T8/raw/refs/heads/main/.github/showcase/four-bars.mp4)** · [Animated score](.github/showcase/four-bars.gif) · [ABC](.github/showcase/four-bars.abc) · [MIDI](https://github.com/T8mars/Comfyui-YuE2-T8/raw/refs/heads/main/.github/showcase/four-bars.mid) · [Plan and render](workflows/02_plan_then_render.json)
+
+The first four bars follow 17 melody notes at 67 BPM. The waveform comes from the rendered audio. The MIDI includes the melody and a chord track voiced from the ABC chord symbols.
+
+| [ComfyUI · 4.6B v2 workflow](workflows/07_4.6B_v2_song.json) | [T8 Music Studio · standalone bundle](https://github.com/T8mars/Comfyui-YuE2-T8/tree/studio) |
+| :--- | :--- |
+| [![ComfyUI model loader, song generator and audio preview](https://raw.githubusercontent.com/T8mars/Comfyui-YuE2-T8/main/.github/showcase/comfyui-46.png)](.github/showcase/comfyui-46.png) | [![YuE2 model selection, style and lyrics in T8 Music Studio](https://raw.githubusercontent.com/T8mars/Comfyui-YuE2-T8/main/.github/showcase/studio-yue2.png)](.github/showcase/studio-yue2.png) |
+| Drop the workflow into ComfyUI and listen in Preview Audio. | Select YuE2 or ACE Flash in the song editor. |
 
 ### 1.7.4 · Registry installation fixes and RS-TW generation
 
